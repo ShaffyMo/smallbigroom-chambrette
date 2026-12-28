@@ -99,7 +99,7 @@ export interface NewListingInput {
 export interface NewMessageInput {
   listingId: string
   senderId: string | null
-  recipientId: string | null
+  receiverId: string | null
   senderContact: string
   body: string
 }

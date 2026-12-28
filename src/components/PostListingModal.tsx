@@ -1,10 +1,11 @@
-import { AlertCircle, Loader2, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { AlertCircle, ImagePlus, Loader2, Upload, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import {
   CITIES,
   PROPERTY_TYPES,
   RWANDA_LOCATIONS,
 } from '../data/mockListings.ts'
+import { uploadListingImages } from '../lib/database.ts'
 import type {
   BillingPeriod,
   ListingKind,
@@ -13,9 +14,21 @@ import type {
   UserProfile,
 } from '../types/listing.ts'
 
+const MAX_PHOTOS = 5
+const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024 // 5 MB
+const ACCEPTED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
+const ACCEPTED_EXTENSIONS = /\.(jpe?g|png|webp)$/i
+
+interface PendingPhoto {
+  id: string
+  file: File
+  previewUrl: string
+}
+
 interface PostListingModalProps {
   isOpen: boolean
   defaultKind: ListingKind
+  ownerId: string | null
   profile: UserProfile | null
   onClose: () => void
   onSubmit: (input: NewListingInput) => Promise<void>
@@ -24,6 +37,7 @@ interface PostListingModalProps {
 export function PostListingModal({
   isOpen,
   defaultKind,
+  ownerId,
   profile,
   onClose,
   onSubmit,
@@ -43,8 +57,28 @@ export function PostListingModal({
   const [contactPhone, setContactPhone] = useState(profile?.phone || '+250 788 ')
   const [imagesRaw, setImagesRaw] = useState('')
   const [description, setDescription] = useState('')
+
+  const [pendingPhotos, setPendingPhotos] = useState<PendingPhoto[]>([])
+  const [isDragging, setIsDragging] = useState(false)
+  const [uploadNotice, setUploadNotice] = useState<string | null>(null)
+  const [statusLabel, setStatusLabel] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const previewUrlsRef = useRef<string[]>([])
+
+  useEffect(() => {
+    previewUrlsRef.current = pendingPhotos.map((item) => item.previewUrl)
+  }, [pendingPhotos])
+
+  useEffect(() => {
+    return () => {
+      for (const url of previewUrlsRef.current) {
+        URL.revokeObjectURL(url)
+      }
+    }
+  }, [])
 
   useEffect(() => {
     if (!isOpen) return
@@ -58,38 +92,124 @@ export function PostListingModal({
   if (!isOpen) return null
 
   const neighborhoodSuggestions = RWANDA_LOCATIONS[city] ?? []
+  const remainingSlots = MAX_PHOTOS - pendingPhotos.length
+
+  const addFiles = (incomingList: FileList | File[]) => {
+    setUploadNotice(null)
+    const incoming = Array.from(incomingList)
+    if (incoming.length === 0) return
+
+    const slotsLeft = MAX_PHOTOS - pendingPhotos.length
+    if (slotsLeft <= 0) {
+      setUploadNotice(`Maximum of ${MAX_PHOTOS} photos reached.`)
+      return
+    }
+
+    const rejectedReasons: string[] = []
+    const accepted: PendingPhoto[] = []
+
+    for (const file of incoming) {
+      const validType =
+        ACCEPTED_MIME_TYPES.has(file.type) || ACCEPTED_EXTENSIONS.test(file.name)
+      if (!validType) {
+        rejectedReasons.push(`"${file.name}" skipped (use JPG, PNG, or WEBP)`)
+        continue
+      }
+      if (file.size > MAX_FILE_SIZE_BYTES) {
+        rejectedReasons.push(`"${file.name}" skipped (max 5 MB per photo)`)
+        continue
+      }
+      if (accepted.length >= slotsLeft) {
+        rejectedReasons.push(`Only ${MAX_PHOTOS} photos allowed per listing`)
+        break
+      }
+
+      accepted.push({
+        id: `${file.name}-${file.lastModified}-${Math.random().toString(36).slice(2, 8)}`,
+        file,
+        previewUrl: URL.createObjectURL(file),
+      })
+    }
+
+    if (accepted.length > 0) {
+      setPendingPhotos((prev) => [...prev, ...accepted])
+    }
+    if (rejectedReasons.length > 0) {
+      setUploadNotice(rejectedReasons.join(' · '))
+    }
+  }
+
+  const handleRemovePhoto = (id: string) => {
+    setPendingPhotos((prev) => {
+      const target = prev.find((item) => item.id === id)
+      if (target) {
+        URL.revokeObjectURL(target.previewUrl)
+      }
+      return prev.filter((item) => item.id !== id)
+    })
+    setUploadNotice(null)
+  }
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setIsDragging(false)
+    if (submitting || remainingSlots <= 0) return
+    if (e.dataTransfer.files?.length) {
+      addFiles(e.dataTransfer.files)
+    }
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setSubmitError(null)
+    setUploadNotice(null)
+
     const parsedPrice = Math.max(10_000, Number(priceRwf) || 250_000)
     const parsedDeposit =
       depositRwf.trim() === '' ? null : Math.max(0, Number(depositRwf) || 0)
-    const parsedImages = imagesRaw
+    const pastedUrls = imagesRaw
       .split(/[\n,]/)
       .map((url) => url.trim())
       .filter((url) => url.startsWith('http://') || url.startsWith('https://'))
 
-    const payload: NewListingInput = {
-      listingKind,
-      propertyType,
-      title: title.trim(),
-      description: description.trim(),
-      city,
-      neighborhood: neighborhood.trim(),
-      priceRwf: parsedPrice,
-      billingPeriod,
-      depositRwf: parsedDeposit,
-      billsIncluded,
-      furnished,
-      availableFrom,
-      contactPhone: contactPhone.trim(),
-      images: parsedImages,
-      contactName: contactName.trim() || undefined,
-    }
-
     setSubmitting(true)
     try {
+      let uploadedUrls: string[] = []
+      if (pendingPhotos.length > 0) {
+        if (!ownerId) {
+          throw new Error('You must be signed in to upload photos.')
+        }
+        setStatusLabel(
+          `Uploading ${pendingPhotos.length} photo${pendingPhotos.length === 1 ? '' : 's'}...`,
+        )
+        uploadedUrls = await uploadListingImages(
+          pendingPhotos.map((item) => item.file),
+          ownerId,
+        )
+      }
+
+      const combinedImages = [...new Set([...uploadedUrls, ...pastedUrls])]
+
+      setStatusLabel('Publishing listing...')
+      const payload: NewListingInput = {
+        listingKind,
+        propertyType,
+        title: title.trim(),
+        description: description.trim(),
+        city,
+        neighborhood: neighborhood.trim(),
+        priceRwf: parsedPrice,
+        billingPeriod,
+        depositRwf: parsedDeposit,
+        billsIncluded,
+        furnished,
+        availableFrom,
+        contactPhone: contactPhone.trim(),
+        images: combinedImages,
+        contactName: contactName.trim() || undefined,
+      }
+
       await onSubmit(payload)
       onClose()
     } catch (err) {
@@ -100,6 +220,7 @@ export function PostListingModal({
       )
     } finally {
       setSubmitting(false)
+      setStatusLabel(null)
     }
   }
 
@@ -433,13 +554,141 @@ export function PostListingModal({
               />
             </div>
 
-            {/* Image URLs */}
+            {/* ── Supabase Storage Photo Uploader ── */}
+            <div className="sm:col-span-2">
+              <div className="mb-1.5 flex items-baseline justify-between gap-2">
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                  Photos (Supabase Storage · optional)
+                </span>
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-gorilla-hover">
+                  {pendingPhotos.length} / {MAX_PHOTOS} photos
+                </span>
+              </div>
+
+              <div
+                onDragEnter={(e) => {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  if (!submitting && remainingSlots > 0) setIsDragging(true)
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  if (!submitting && remainingSlots > 0) setIsDragging(true)
+                }}
+                onDragLeave={(e) => {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  setIsDragging(false)
+                }}
+                onDrop={handleDrop}
+                onClick={() => {
+                  if (!submitting && remainingSlots > 0) {
+                    fileInputRef.current?.click()
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (
+                    (e.key === 'Enter' || e.key === ' ') &&
+                    !submitting &&
+                    remainingSlots > 0
+                  ) {
+                    e.preventDefault()
+                    fileInputRef.current?.click()
+                  }
+                }}
+                role="button"
+                tabIndex={remainingSlots > 0 ? 0 : -1}
+                aria-label="Upload listing photos"
+                className={`flex flex-col items-center justify-center border-2 border-dashed px-4 py-6 text-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gorilla ${
+                  remainingSlots <= 0
+                    ? 'cursor-not-allowed border-rule bg-surface text-ink-subtle'
+                    : isDragging
+                      ? 'cursor-copy border-gorilla bg-gorilla-tint text-gorilla-hover'
+                      : 'cursor-pointer border-rule-strong bg-gorilla-tint/60 text-ink hover:border-gorilla hover:bg-gorilla-tint'
+                }`}
+              >
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  multiple
+                  accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                  disabled={submitting || remainingSlots <= 0}
+                  onChange={(e) => {
+                    if (e.target.files?.length) {
+                      addFiles(e.target.files)
+                    }
+                    // Allow re-selecting the same file after removing it
+                    e.target.value = ''
+                  }}
+                  className="hidden"
+                />
+
+                {isDragging ? (
+                  <Upload className="h-6 w-6 text-gorilla" />
+                ) : (
+                  <ImagePlus className="h-6 w-6 text-gorilla-hover" />
+                )}
+
+                <p className="mt-2 text-sm font-semibold text-ink">
+                  {remainingSlots <= 0
+                    ? 'Maximum 5 photos selected'
+                    : 'Drag & drop photos here, or click to browse'}
+                </p>
+                <p className="mt-0.5 font-mono text-[10px] uppercase tracking-wider text-ink-muted">
+                  JPG, PNG, or WEBP · Up to 5 photos · Max 5 MB each
+                </p>
+              </div>
+
+              {uploadNotice && (
+                <p className="mt-2 border-l-2 border-gorilla bg-surface px-3 py-1.5 font-mono text-[11px] text-ink-muted">
+                  {uploadNotice}
+                </p>
+              )}
+
+              {/* Crisp thumbnail previews */}
+              {pendingPhotos.length > 0 && (
+                <div className="mt-3 grid grid-cols-3 gap-2.5 sm:grid-cols-5">
+                  {pendingPhotos.map((photo, index) => (
+                    <div
+                      key={photo.id}
+                      className="group relative aspect-[4/3] overflow-hidden border border-rule-strong bg-surface"
+                    >
+                      <img
+                        src={photo.previewUrl}
+                        alt={`Selected preview ${index + 1}`}
+                        className="h-full w-full object-cover"
+                      />
+                      {index === 0 && (
+                        <span className="absolute bottom-1 left-1 border border-gorilla-plum bg-gorilla-plum px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-white">
+                          Cover
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          handleRemovePhoto(photo.id)
+                        }}
+                        aria-label={`Remove photo ${index + 1}`}
+                        className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center border border-ink bg-canvas text-ink transition-colors hover:border-gorilla hover:bg-gorilla hover:text-white disabled:opacity-50"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Fallback image URL paste field */}
             <div className="sm:col-span-2">
               <label
                 htmlFor="post-images"
                 className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted"
               >
-                Image URLs (optional, comma or newline separated)
+                Or paste image URLs (fallback, comma or newline separated)
               </label>
               <textarea
                 id="post-images"
@@ -462,7 +711,8 @@ export function PostListingModal({
           {/* Submit bar */}
           <div className="mt-6 flex flex-col-reverse items-stretch justify-between gap-3 border-t border-rule pt-4 sm:flex-row sm:items-center">
             <p className="font-mono text-[11px] text-ink-muted">
-              Publishes directly to Supabase <code>listings</code>.
+              Uploads to <code>listing-images</code> &amp; inserts into{' '}
+              <code>listings</code>.
             </p>
             <div className="flex gap-2">
               <button
@@ -479,7 +729,9 @@ export function PostListingModal({
                 className="inline-flex h-10 items-center justify-center gap-2 border border-gorilla bg-gorilla px-5 text-xs font-semibold uppercase tracking-wider text-white transition-colors hover:border-gorilla-hover hover:bg-gorilla-hover disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                Publish {listingKind === 'available' ? 'Property' : 'Profile'}
+                {submitting && statusLabel
+                  ? statusLabel
+                  : `Publish ${listingKind === 'available' ? 'Property' : 'Profile'}`}
               </button>
             </div>
           </div>

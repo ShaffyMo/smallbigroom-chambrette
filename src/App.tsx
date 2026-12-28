@@ -716,6 +716,7 @@ export default function App() {
         key={`${isPostModalOpen ? 'open' : 'closed'}-${activeTab}-${user?.id ?? 'anon'}`}
         isOpen={isPostModalOpen}
         defaultKind={activeTab}
+        ownerId={user?.id ?? null}
         profile={effectiveProfile}
         onClose={() => setIsPostModalOpen(false)}
         onSubmit={handleCreateListing}

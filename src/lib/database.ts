@@ -419,6 +419,78 @@ export async function unsaveListing(
   }
 }
 
+/* ───────────── STORAGE (LISTING PHOTOS) ───────────── */
+
+export const LISTING_IMAGES_BUCKET = 'listing-images'
+
+function buildSafeStoragePath(ownerId: string, file: File, index: number): string {
+  const extFromName = file.name.split('.').pop()?.toLowerCase() ?? ''
+  const allowedExts = new Set(['jpg', 'jpeg', 'png', 'webp'])
+  const fallbackExt =
+    file.type === 'image/png'
+      ? 'png'
+      : file.type === 'image/webp'
+        ? 'webp'
+        : 'jpg'
+  const ext = allowedExts.has(extFromName) ? extFromName : fallbackExt
+
+  const baseName = file.name
+    .replace(/\.[^.]+$/, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 32) || 'photo'
+
+  const uniquePart =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().slice(0, 8)
+      : `${Date.now()}-${index}`
+
+  return `${ownerId}/${Date.now()}-${index}-${baseName}-${uniquePart}.${ext}`
+}
+
+/**
+ * Uploads image files to the public Supabase Storage bucket `listing-images`
+ * and returns their public URLs in order.
+ */
+export async function uploadListingImages(
+  files: File[],
+  ownerId: string,
+): Promise<string[]> {
+  const client = assertClient()
+  if (files.length === 0) return []
+
+  const uploadedUrls: string[] = []
+  for (let i = 0; i < files.length; i += 1) {
+    const file = files[i]
+    const path = buildSafeStoragePath(ownerId, file, i)
+
+    const { error: uploadError } = await client.storage
+      .from(LISTING_IMAGES_BUCKET)
+      .upload(path, file, {
+        cacheControl: '3600',
+        contentType: file.type || undefined,
+        upsert: false,
+      })
+
+    if (uploadError) {
+      throw new Error(`Failed to upload "${file.name}": ${uploadError.message}`)
+    }
+
+    const { data: urlData } = client.storage
+      .from(LISTING_IMAGES_BUCKET)
+      .getPublicUrl(path)
+
+    if (!urlData.publicUrl) {
+      throw new Error(`Could not resolve public URL for "${file.name}".`)
+    }
+
+    uploadedUrls.push(urlData.publicUrl)
+  }
+
+  return uploadedUrls
+}
+
 /* ───────────── MESSAGES ───────────── */
 
 export async function insertMessage(input: NewMessageInput): Promise<void> {
@@ -427,7 +499,7 @@ export async function insertMessage(input: NewMessageInput): Promise<void> {
   const { error } = await client.from('messages').insert({
     listing_id: input.listingId,
     sender_id: input.senderId,
-    recipient_id: input.recipientId,
+    receiver_id: input.receiverId,
     sender_contact: input.senderContact,
     body: input.body,
   })

@@ -100,7 +100,7 @@ create table if not exists public.messages (
   id uuid primary key default gen_random_uuid(),
   listing_id uuid not null references public.listings(id) on delete cascade,
   sender_id uuid references public.profiles(id) on delete set null,
-  recipient_id uuid references public.profiles(id) on delete set null,
+  receiver_id uuid references public.profiles(id) on delete set null,
   sender_contact text not null,
   body text not null,
   created_at timestamptz not null default now()
@@ -109,7 +109,16 @@ create table if not exists public.messages (
 alter table public.messages enable row level security;
 
 create policy "Users can view messages they sent or received"
-  on public.messages for select using (auth.uid() = sender_id or auth.uid() = recipient_id);
+  on public.messages for select using (auth.uid() = sender_id or auth.uid() = receiver_id);
 
 create policy "Authenticated users can send messages"
   on public.messages for insert with check (auth.uid() = sender_id);
+
+-- 5. STORAGE BUCKET (`listing-images`)
+-- Ensure bucket `listing-images` exists and is marked Public in Supabase Storage.
+-- Suggested storage policies:
+--   SELECT: public read on bucket_id = 'listing-images'
+--   INSERT: authenticated users where bucket_id = 'listing-images'
+--           and (storage.foldername(name))[1] = auth.uid()::text
+--   DELETE: authenticated users where bucket_id = 'listing-images'
+--           and (storage.foldername(name))[1] = auth.uid()::text

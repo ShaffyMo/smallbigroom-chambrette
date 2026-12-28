@@ -87,7 +87,7 @@ export function ListingDetailModal({
       await insertMessage({
         listingId: listing.id,
         senderId: currentUserId,
-        recipientId: listing.ownerId ?? null,
+        receiverId: listing.ownerId ?? null,
         senderContact: senderContact.trim(),
         body: message.trim(),
       })
