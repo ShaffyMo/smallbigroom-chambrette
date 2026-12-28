@@ -1,0 +1,119 @@
+@import "tailwindcss";
+
+@theme {
+  --color-canvas: #ffffff;
+  --color-surface: #f4f4f1;
+  --color-surface-hover: #ecece7;
+  --color-ink: #0a0a0a;
+  --color-ink-muted: #525252;
+  --color-ink-subtle: #737373;
+  --color-rule: #d4d4ce;
+  --color-rule-strong: #0a0a0a;
+  --color-gorilla: #5b21b6;
+  --color-gorilla-hover: #4c1d95;
+  --color-gorilla-plum: #3b0764;
+  --color-gorilla-deep: #2e1065;
+  --color-gorilla-lavender: #ddd6fe;
+  --color-gorilla-tint: #f5f3ff;
+  --color-signal: #5b21b6;
+  --color-verified: #0f766e;
+
+  --font-display: 'Space Grotesk', 'Inter', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100svh;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+  }
+
+  /* Custom high-contrast Purple Gorilla range slider */
+  input[type='range'].brutal-range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 3px;
+    background: #5b21b6;
+    outline: none;
+    cursor: pointer;
+  }
+
+  input[type='range'].brutal-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    background: #5b21b6;
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 0 1px #4c1d95;
+    cursor: pointer;
+    transition: transform 0.12s ease, background-color 0.12s ease;
+  }
+
+  input[type='range'].brutal-range::-webkit-slider-thumb:hover {
+    background: #4c1d95;
+    transform: scale(1.12);
+  }
+
+  input[type='range'].brutal-range::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border-radius: 0;
+    background: #5b21b6;
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 0 1px #4c1d95;
+    cursor: pointer;
+    transition: transform 0.12s ease, background-color 0.12s ease;
+  }
+
+  input[type='range'].brutal-range::-moz-range-thumb:hover {
+    background: #4c1d95;
+    transform: scale(1.12);
+  }
+}
+
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-modal-in {
+  animation: modal-in 0.18s ease-out both;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-toast-in {
+  animation: toast-in 0.18s ease-out both;
+}

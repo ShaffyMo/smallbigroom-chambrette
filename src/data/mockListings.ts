@@ -1,0 +1,108 @@
+import type { Listing, PropertyType, StayDuration } from '../types/listing.ts'
+
+export const PROPERTY_TYPES: readonly PropertyType[] = [
+  'Room / Flatshare',
+  'Studio',
+  'Apartment',
+  'House / Villa',
+  'Guesthouse / Lodge',
+  'Commercial / Office',
+] as const
+
+export const STAY_DURATIONS: readonly StayDuration[] = [
+  'Monthly',
+  'Short-stay / Nightly',
+  'Long-term',
+] as const
+
+export const RWANDA_LOCATIONS: Record<string, readonly string[]> = {
+  'Kigali (Gasabo)': [
+    'Kimironko',
+    'Remera',
+    'Kacyiru',
+    'Nyarutarama',
+    'Kibagabaga',
+    'Gacuriro',
+    'Kimihurura',
+  ],
+  'Kigali (Kicukiro)': [
+    'Kicukiro Centre',
+    'Kanombe',
+    'Kagarama',
+    'Rebero',
+    'Masaka',
+  ],
+  'Kigali (Nyarugenge)': ['Nyamirambo', 'Kiyovu', 'Muhima', 'City Centre'],
+  Musanze: ['Muhoza', 'Ruhengeri'],
+  'Rubavu (Gisenyi)': ['Lake Kivu area', 'Karundo', 'Rugerero'],
+  'Huye (Butare)': ['Ngoma', 'Tumba', 'Mukura'],
+  Muhanga: ['Nyamabuye', 'Town Centre'],
+  Rwamagana: ['Kigabiro', 'Town Centre'],
+  Rusizi: ['Kamembe', 'Cyangugu'],
+}
+
+export const CITIES = Object.keys(RWANDA_LOCATIONS)
+
+export const MIN_PRICE_LIMIT = 50_000
+export const MAX_PRICE_LIMIT = 3_500_000
+export const PRICE_STEP = 25_000
+
+/** Reference mock listings (not loaded into the live Supabase feed). */
+export const MOCK_LISTINGS: Listing[] = [
+  {
+    id: 'rw-avail-1',
+    ownerId: null,
+    listingKind: 'available',
+    propertyType: 'Apartment',
+    duration: 'Monthly',
+    billingPeriod: 'month',
+    title: 'Bright 1-bedroom apartment 5 mins from Kimironko Market',
+    city: 'Kigali (Gasabo)',
+    neighborhood: 'Kimironko',
+    priceRwf: 420_000,
+    depositRwf: 420_000,
+    furnished: true,
+    billsIncluded: false,
+    availableFrom: '2026-12-18',
+    isActive: true,
+    createdAt: '2026-12-21T09:00:00Z',
+    description:
+      'Clean, tiled 1-bedroom apartment in a gated compound near Kimironko Market and the bus park.',
+    contactName: 'Sandrine Uwase',
+    contactPhone: '+250 788 412 905',
+    verified: true,
+    images: [],
+    tags: ['Gated compound', 'Water tank', 'Balcony', 'Parking'],
+    bedrooms: 1,
+    bathrooms: 1,
+    areaSqm: 48,
+  },
+  {
+    id: 'rw-want-1',
+    ownerId: null,
+    listingKind: 'wanted',
+    propertyType: 'Room / Flatshare',
+    duration: 'Monthly',
+    billingPeriod: 'month',
+    title: 'Software engineer looking for calm room or studio in Gasabo',
+    city: 'Kigali (Gasabo)',
+    neighborhood: 'Kacyiru, Kimihurura, or Remera',
+    priceRwf: 275_000,
+    depositRwf: null,
+    furnished: true,
+    billsIncluded: true,
+    availableFrom: '2027-01-01',
+    isActive: true,
+    createdAt: '2026-12-21T08:00:00Z',
+    description:
+      'Working hybrid at a Kigali fintech team. Tidy, non-smoker, prefers quiet evenings and reliable internet.',
+    contactName: 'Keza Uwimana',
+    contactPhone: '+250 788 845 210',
+    age: 27,
+    occupation: 'Software Engineer',
+    verified: true,
+    images: [],
+    tags: ['Hybrid WFH', 'Needs fiber', 'Non-smoker', 'Tidy'],
+    moveInFlexibility: 'Early Jan',
+  },
+]
