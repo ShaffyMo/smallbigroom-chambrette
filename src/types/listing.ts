@@ -49,6 +49,7 @@ export interface Listing {
   isActive: boolean
   contactPhone: string
   images: string[]
+  amenities: string[]
   /** ISO timestamp from created_at */
   createdAt: string
 
@@ -92,6 +93,7 @@ export interface NewListingInput {
   availableFrom: string
   contactPhone: string
   images: string[]
+  amenities: string[]
   /* Used to keep owner's `profiles` row up to date */
   contactName?: string
 }
@@ -102,4 +104,38 @@ export interface NewMessageInput {
   receiverId: string | null
   senderContact: string
   body: string
+}
+
+export interface UpdateListingInput {
+  title: string
+  description: string
+  priceRwf: number
+  depositRwf: number | null
+  billingPeriod: BillingPeriod
+  furnished: boolean
+  billsIncluded: boolean
+  availableFrom: string
+  contactPhone: string
+  isActive: boolean
+}
+
+export interface InboxMessage {
+  id: string
+  listingId: string
+  senderId: string | null
+  receiverId: string | null
+  senderContact: string
+  body: string
+  createdAt: string
+}
+
+export interface InboxConversation {
+  key: string
+  listingId: string
+  listingTitle: string
+  otherUserId: string | null
+  otherUserName: string
+  otherUserContact: string
+  messages: InboxMessage[]
+  lastMessageAt: string
 }

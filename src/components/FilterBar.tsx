@@ -6,10 +6,12 @@ import {
   PRICE_STEP,
   PROPERTY_TYPES,
 } from '../data/mockListings.ts'
+import { COPY, translatePropertyType, type Language } from '../lib/i18n.ts'
 import type { FilterState, ListingKind, SortOption } from '../types/listing.ts'
 import { formatRWF } from '../utils/format.ts'
 
 interface FilterBarProps {
+  lang: Language
   activeTab: ListingKind
   filters: FilterState
   resultCount: number
@@ -19,6 +21,7 @@ interface FilterBarProps {
 }
 
 export function FilterBar({
+  lang,
   activeTab,
   filters,
   resultCount,
@@ -26,6 +29,7 @@ export function FilterBar({
   onChange,
   onReset,
 }: FilterBarProps) {
+  const t = COPY[lang].filters
   const hasActiveFilters =
     filters.city !== 'All' ||
     filters.propertyType !== 'All' ||
@@ -49,7 +53,7 @@ export function FilterBar({
               htmlFor="filter-search"
               className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted"
             >
-              Keyword or area
+              {t.searchLabel}
             </label>
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-subtle" />
@@ -59,9 +63,7 @@ export function FilterBar({
                 value={filters.searchQuery}
                 onChange={(e) => onChange({ searchQuery: e.target.value })}
                 placeholder={
-                  activeTab === 'available'
-                    ? 'Kimironko, Lake Kivu...'
-                    : 'Engineer, student, NGO...'
+                  activeTab === 'available' ? t.searchAvailable : t.searchWanted
                 }
                 className="h-10 w-full border border-rule-strong bg-canvas pl-9 pr-8 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-2 focus:ring-gorilla"
               />
@@ -69,7 +71,7 @@ export function FilterBar({
                 <button
                   type="button"
                   onClick={() => onChange({ searchQuery: '' })}
-                  aria-label="Clear search"
+                  aria-label={t.clearSearch}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-ink-muted hover:text-ink"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -84,7 +86,7 @@ export function FilterBar({
               htmlFor="filter-city"
               className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted"
             >
-              District / City
+              {t.cityLabel}
             </label>
             <select
               id="filter-city"
@@ -92,7 +94,7 @@ export function FilterBar({
               onChange={(e) => onChange({ city: e.target.value })}
               className="h-10 w-full cursor-pointer border border-rule-strong bg-canvas px-2.5 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-gorilla"
             >
-              <option value="All">All Rwanda</option>
+              <option value="All">{t.allCities}</option>
               {CITIES.map((city) => (
                 <option key={city} value={city}>
                   {city}
@@ -107,7 +109,7 @@ export function FilterBar({
               htmlFor="filter-type"
               className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted"
             >
-              Property Type
+              {t.typeLabel}
             </label>
             <select
               id="filter-type"
@@ -115,10 +117,10 @@ export function FilterBar({
               onChange={(e) => onChange({ propertyType: e.target.value })}
               className="h-10 w-full cursor-pointer border border-rule-strong bg-canvas px-2.5 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-gorilla"
             >
-              <option value="All">All Types</option>
+              <option value="All">{t.allTypes}</option>
               {PROPERTY_TYPES.map((type) => (
                 <option key={type} value={type}>
-                  {type}
+                  {translatePropertyType(type, lang)}
                 </option>
               ))}
             </select>
@@ -131,11 +133,11 @@ export function FilterBar({
                 htmlFor="filter-max-price"
                 className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted"
               >
-                Max budget / month
+                {t.maxBudgetLabel}
               </label>
               <span className="truncate font-mono text-[11px] font-semibold text-gorilla-hover">
                 {filters.maxPrice >= MAX_PRICE_LIMIT
-                  ? `Any (≤ ${formatRWF(MAX_PRICE_LIMIT)})`
+                  ? `${t.anyPrice} (≤ ${formatRWF(MAX_PRICE_LIMIT)})`
                   : `≤ ${formatRWF(filters.maxPrice)}`}
               </span>
             </div>
@@ -160,7 +162,7 @@ export function FilterBar({
               className="mb-1.5 flex items-center gap-1 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted"
             >
               <ArrowUpDown className="h-3 w-3" />
-              Sort
+              {t.sortLabel}
             </label>
             <select
               id="filter-sort"
@@ -168,20 +170,20 @@ export function FilterBar({
               onChange={(e) => onChange({ sortBy: e.target.value as SortOption })}
               className="h-10 w-full cursor-pointer border border-rule-strong bg-canvas px-2.5 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-gorilla"
             >
-              <option value="newest">Newest first</option>
-              <option value="price-asc">Price: Low → High</option>
-              <option value="price-desc">Price: High → Low</option>
-              <option value="available">Available soonest</option>
+              <option value="newest">{t.sortNewest}</option>
+              <option value="price-asc">{t.sortPriceAsc}</option>
+              <option value="price-desc">{t.sortPriceDesc}</option>
+              <option value="available">{t.sortAvailable}</option>
             </select>
           </div>
         </div>
 
-        {/* Bottom row: Toggle chips + quick type pills + live count + reset */}
+        {/* Bottom row: Toggle chips + live count + reset */}
         <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 border-t border-gorilla-hover/25 pt-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="mr-1 inline-flex items-center gap-1 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
               <SlidersHorizontal className="h-3 w-3" />
-              Filters
+              {t.filtersLabel}
             </span>
 
             <button
@@ -194,7 +196,7 @@ export function FilterBar({
                   : 'border-rule-strong bg-canvas text-ink hover:border-gorilla hover:bg-white'
               }`}
             >
-              {activeTab === 'available' ? 'Furnished only' : 'Wants furnished'}
+              {activeTab === 'available' ? t.furnishedAvailable : t.furnishedWanted}
             </button>
 
             <button
@@ -209,7 +211,7 @@ export function FilterBar({
                   : 'border-rule-strong bg-canvas text-ink hover:border-gorilla hover:bg-white'
               }`}
             >
-              Bills included
+              {t.billsIncluded}
             </button>
 
             {hasActiveFilters && (
@@ -219,15 +221,16 @@ export function FilterBar({
                 className="inline-flex h-8 items-center gap-1.5 px-2.5 text-xs font-semibold uppercase tracking-wider text-gorilla transition-colors hover:text-gorilla-hover"
               >
                 <RotateCcw className="h-3 w-3" />
-                Reset
+                {t.reset}
               </button>
             )}
           </div>
 
           <p className="font-mono text-xs text-ink-muted">
-            Showing <strong className="font-semibold text-ink">{resultCount}</strong> of{' '}
+            {t.showing}{' '}
+            <strong className="font-semibold text-ink">{resultCount}</strong> {t.of}{' '}
             {totalInTab}{' '}
-            {activeTab === 'available' ? 'properties' : 'seeker profiles'}
+            {activeTab === 'available' ? t.propertiesUnit : t.seekersUnit}
           </p>
         </div>
       </div>

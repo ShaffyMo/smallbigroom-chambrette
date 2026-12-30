@@ -5,7 +5,14 @@ import {
   PROPERTY_TYPES,
   RWANDA_LOCATIONS,
 } from '../data/mockListings.ts'
+import {
+  AMENITIES,
+  AMENITY_GROUP_LABELS,
+  AMENITY_GROUPS,
+  getAmenityLabel,
+} from '../lib/amenities.ts'
 import { uploadListingImages } from '../lib/database.ts'
+import { COPY, translatePropertyType, type Language } from '../lib/i18n.ts'
 import type {
   BillingPeriod,
   ListingKind,
@@ -26,6 +33,7 @@ interface PendingPhoto {
 }
 
 interface PostListingModalProps {
+  lang: Language
   isOpen: boolean
   defaultKind: ListingKind
   ownerId: string | null
@@ -35,6 +43,7 @@ interface PostListingModalProps {
 }
 
 export function PostListingModal({
+  lang,
   isOpen,
   defaultKind,
   ownerId,
@@ -42,6 +51,8 @@ export function PostListingModal({
   onClose,
   onSubmit,
 }: PostListingModalProps) {
+  const t = COPY[lang].post
+  const h = COPY[lang].hero
   const [listingKind, setListingKind] = useState<ListingKind>(defaultKind)
   const [propertyType, setPropertyType] = useState<PropertyType>('Apartment')
   const [billingPeriod, setBillingPeriod] = useState<BillingPeriod>('month')
@@ -56,6 +67,7 @@ export function PostListingModal({
   const [contactName, setContactName] = useState(profile?.fullName ?? '')
   const [contactPhone, setContactPhone] = useState(profile?.phone || '+250 788 ')
   const [imagesRaw, setImagesRaw] = useState('')
+  const [selectedAmenities, setSelectedAmenities] = useState<string[]>([])
   const [description, setDescription] = useState('')
 
   const [pendingPhotos, setPendingPhotos] = useState<PendingPhoto[]>([])
@@ -94,6 +106,12 @@ export function PostListingModal({
   const neighborhoodSuggestions = RWANDA_LOCATIONS[city] ?? []
   const remainingSlots = MAX_PHOTOS - pendingPhotos.length
 
+  const toggleAmenity = (key: string) => {
+    setSelectedAmenities((prev) =>
+      prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key],
+    )
+  }
+
   const addFiles = (incomingList: FileList | File[]) => {
     setUploadNotice(null)
     const incoming = Array.from(incomingList)
@@ -101,7 +119,7 @@ export function PostListingModal({
 
     const slotsLeft = MAX_PHOTOS - pendingPhotos.length
     if (slotsLeft <= 0) {
-      setUploadNotice(`Maximum of ${MAX_PHOTOS} photos reached.`)
+      setUploadNotice(t.dropFull)
       return
     }
 
@@ -112,15 +130,15 @@ export function PostListingModal({
       const validType =
         ACCEPTED_MIME_TYPES.has(file.type) || ACCEPTED_EXTENSIONS.test(file.name)
       if (!validType) {
-        rejectedReasons.push(`"${file.name}" skipped (use JPG, PNG, or WEBP)`)
+        rejectedReasons.push(`"${file.name}" skipped (JPG/PNG/WEBP)`)
         continue
       }
       if (file.size > MAX_FILE_SIZE_BYTES) {
-        rejectedReasons.push(`"${file.name}" skipped (max 5 MB per photo)`)
+        rejectedReasons.push(`"${file.name}" skipped (max 5 MB)`)
         continue
       }
       if (accepted.length >= slotsLeft) {
-        rejectedReasons.push(`Only ${MAX_PHOTOS} photos allowed per listing`)
+        rejectedReasons.push(`Max ${MAX_PHOTOS} ${t.photosCount}`)
         break
       }
 
@@ -178,11 +196,9 @@ export function PostListingModal({
       let uploadedUrls: string[] = []
       if (pendingPhotos.length > 0) {
         if (!ownerId) {
-          throw new Error('You must be signed in to upload photos.')
+          throw new Error(COPY[lang].auth.needPost)
         }
-        setStatusLabel(
-          `Uploading ${pendingPhotos.length} photo${pendingPhotos.length === 1 ? '' : 's'}...`,
-        )
+        setStatusLabel(`${t.uploading} ${pendingPhotos.length} ${t.photosCount}...`)
         uploadedUrls = await uploadListingImages(
           pendingPhotos.map((item) => item.file),
           ownerId,
@@ -191,7 +207,7 @@ export function PostListingModal({
 
       const combinedImages = [...new Set([...uploadedUrls, ...pastedUrls])]
 
-      setStatusLabel('Publishing listing...')
+      setStatusLabel(t.publishing)
       const payload: NewListingInput = {
         listingKind,
         propertyType,
@@ -207,6 +223,7 @@ export function PostListingModal({
         availableFrom,
         contactPhone: contactPhone.trim(),
         images: combinedImages,
+        amenities: selectedAmenities,
         contactName: contactName.trim() || undefined,
       }
 
@@ -236,7 +253,6 @@ export function PostListingModal({
         className="animate-modal-in flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden border-2 border-ink bg-canvas shadow-[8px_8px_0px_#0a0a0a]"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
         <div className="flex items-center justify-between border-b border-rule-strong bg-gorilla-plum px-6 py-4 text-white">
           <div>
             <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-gorilla-lavender">
@@ -246,7 +262,7 @@ export function PostListingModal({
               id="post-modal-title"
               className="mt-0.5 font-display text-xl font-bold tracking-tight"
             >
-              Post {listingKind === 'available' ? 'a Property' : 'a Seeker Profile'}
+              {listingKind === 'available' ? t.titleAvailable : t.titleWanted}
             </h2>
           </div>
           <button
@@ -259,42 +275,39 @@ export function PostListingModal({
           </button>
         </div>
 
-        {/* Form body */}
         <form onSubmit={handleSubmit} className="overflow-y-auto p-6">
-          {/* listing_kind switcher */}
           <div className="mb-5 grid grid-cols-2 border border-ink">
             <button
               type="button"
               onClick={() => setListingKind('available')}
-              className={`h-11 text-xs font-bold uppercase tracking-wider transition-colors ${
+              className={`h-11 px-2 text-xs font-bold uppercase tracking-wider transition-colors ${
                 listingKind === 'available'
                   ? 'bg-gorilla text-white'
                   : 'bg-canvas text-ink hover:bg-gorilla-tint'
               }`}
             >
-              Properties Available
+              {h.tabAvailable}
             </button>
             <button
               type="button"
               onClick={() => setListingKind('wanted')}
-              className={`h-11 border-l border-ink text-xs font-bold uppercase tracking-wider transition-colors ${
+              className={`h-11 border-l border-ink px-2 text-xs font-bold uppercase tracking-wider transition-colors ${
                 listingKind === 'wanted'
                   ? 'bg-gorilla text-white'
                   : 'bg-canvas text-ink hover:bg-gorilla-tint'
               }`}
             >
-              Looking for a Place
+              {h.tabWanted}
             </button>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {/* Property type */}
             <div>
               <label
                 htmlFor="post-property-type"
                 className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted"
               >
-                Property Type *
+                {t.propertyType} *
               </label>
               <select
                 id="post-property-type"
@@ -311,19 +324,18 @@ export function PostListingModal({
               >
                 {PROPERTY_TYPES.map((item) => (
                   <option key={item} value={item}>
-                    {item}
+                    {translatePropertyType(item, lang)}
                   </option>
                 ))}
               </select>
             </div>
 
-            {/* Billing period */}
             <div>
               <label
                 htmlFor="post-billing"
                 className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted"
               >
-                Billing Period *
+                {t.billingPeriod} *
               </label>
               <select
                 id="post-billing"
@@ -331,18 +343,17 @@ export function PostListingModal({
                 onChange={(e) => setBillingPeriod(e.target.value as BillingPeriod)}
                 className="h-10 w-full border border-rule-strong bg-canvas px-3 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-gorilla"
               >
-                <option value="month">Monthly (/mo)</option>
-                <option value="night">Short-stay / Nightly (/night)</option>
+                <option value="month">{t.billingMonth}</option>
+                <option value="night">{t.billingNight}</option>
               </select>
             </div>
 
-            {/* Headline */}
             <div className="sm:col-span-2">
               <label
                 htmlFor="post-title"
                 className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted"
               >
-                Headline *
+                {t.headline} *
               </label>
               <input
                 id="post-title"
@@ -352,20 +363,19 @@ export function PostListingModal({
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder={
                   listingKind === 'available'
-                    ? 'e.g. Modern 2BR apartment with balcony in Kimihurura'
-                    : 'e.g. Product designer seeking quiet room or studio in Gasabo'
+                    ? t.headlineAvailablePh
+                    : t.headlineWantedPh
                 }
                 className="h-10 w-full border border-rule-strong bg-canvas px-3 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-2 focus:ring-gorilla"
               />
             </div>
 
-            {/* District / City */}
             <div>
               <label
                 htmlFor="post-city"
                 className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted"
               >
-                District / City *
+                {t.city} *
               </label>
               <select
                 id="post-city"
@@ -384,13 +394,12 @@ export function PostListingModal({
               </select>
             </div>
 
-            {/* Neighborhood */}
             <div>
               <label
                 htmlFor="post-neighborhood"
                 className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted"
               >
-                Neighborhood / Area *
+                {t.neighborhood} *
               </label>
               <input
                 id="post-neighborhood"
@@ -399,7 +408,7 @@ export function PostListingModal({
                 required
                 value={neighborhood}
                 onChange={(e) => setNeighborhood(e.target.value)}
-                placeholder={neighborhoodSuggestions[0] ?? 'Enter neighborhood'}
+                placeholder={neighborhoodSuggestions[0] ?? ''}
                 className="h-10 w-full border border-rule-strong bg-canvas px-3 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-2 focus:ring-gorilla"
               />
               <datalist id="rw-neighborhood-suggestions">
@@ -409,15 +418,13 @@ export function PostListingModal({
               </datalist>
             </div>
 
-            {/* Price in RWF */}
             <div>
               <label
                 htmlFor="post-price"
                 className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted"
               >
-                {listingKind === 'available'
-                  ? `Price (RWF / ${billingPeriod}) *`
-                  : `Max Budget (RWF / ${billingPeriod}) *`}
+                {listingKind === 'available' ? t.priceAvailable : t.priceWanted} (RWF /{' '}
+                {billingPeriod}) *
               </label>
               <input
                 id="post-price"
@@ -431,13 +438,12 @@ export function PostListingModal({
               />
             </div>
 
-            {/* Deposit in RWF */}
             <div>
               <label
                 htmlFor="post-deposit"
                 className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted"
               >
-                Deposit (RWF, optional)
+                {t.deposit}
               </label>
               <input
                 id="post-deposit"
@@ -446,18 +452,17 @@ export function PostListingModal({
                 step={5_000}
                 value={depositRwf}
                 onChange={(e) => setDepositRwf(e.target.value)}
-                placeholder="e.g. 450000"
+                placeholder="450000"
                 className="h-10 w-full border border-rule-strong bg-canvas px-3 font-mono text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-2 focus:ring-gorilla"
               />
             </div>
 
-            {/* Available from */}
             <div>
               <label
                 htmlFor="post-date"
                 className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted"
               >
-                {listingKind === 'available' ? 'Available From *' : 'Target Move-in *'}
+                {listingKind === 'available' ? t.availableFrom : t.targetMoveIn} *
               </label>
               <input
                 id="post-date"
@@ -469,13 +474,12 @@ export function PostListingModal({
               />
             </div>
 
-            {/* Phone / WhatsApp */}
             <div>
               <label
                 htmlFor="post-phone"
                 className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted"
               >
-                Phone / WhatsApp *
+                {t.phone} *
               </label>
               <input
                 id="post-phone"
@@ -488,25 +492,23 @@ export function PostListingModal({
               />
             </div>
 
-            {/* Display name (saved to profiles) */}
             <div className="sm:col-span-2">
               <label
                 htmlFor="post-name"
                 className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted"
               >
-                Your Name (saved to your profile)
+                {t.yourName}
               </label>
               <input
                 id="post-name"
                 type="text"
                 value={contactName}
                 onChange={(e) => setContactName(e.target.value)}
-                placeholder="e.g. Aline Mukamana"
+                placeholder="Aline Mukamana"
                 className="h-10 w-full border border-rule-strong bg-canvas px-3 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-2 focus:ring-gorilla"
               />
             </div>
 
-            {/* Checkboxes */}
             <div className="flex flex-wrap gap-3 sm:col-span-2">
               <label className="flex cursor-pointer items-center gap-2 border border-rule-strong bg-gorilla-tint px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider text-ink hover:bg-surface-hover">
                 <input
@@ -515,7 +517,9 @@ export function PostListingModal({
                   onChange={(e) => setFurnished(e.target.checked)}
                   className="h-4 w-4 accent-gorilla"
                 />
-                {listingKind === 'available' ? 'Furnished' : 'Wants furnished'}
+                {listingKind === 'available'
+                  ? t.furnishedAvailable
+                  : t.furnishedWanted}
               </label>
 
               <label className="flex cursor-pointer items-center gap-2 border border-rule-strong bg-gorilla-tint px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider text-ink hover:bg-surface-hover">
@@ -525,19 +529,16 @@ export function PostListingModal({
                   onChange={(e) => setBillsIncluded(e.target.checked)}
                   className="h-4 w-4 accent-gorilla"
                 />
-                {listingKind === 'available'
-                  ? 'Bills included'
-                  : 'Wants bills included'}
+                {listingKind === 'available' ? t.billsAvailable : t.billsWanted}
               </label>
             </div>
 
-            {/* Description */}
             <div className="sm:col-span-2">
               <label
                 htmlFor="post-desc"
                 className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted"
               >
-                Description *
+                {t.description} *
               </label>
               <textarea
                 id="post-desc"
@@ -546,22 +547,73 @@ export function PostListingModal({
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder={
-                  listingKind === 'available'
-                    ? 'Road access, security, water tank, parking, Wi-Fi, proximity to markets or bus stops...'
-                    : 'Share your routine, household needs, preferred neighborhoods, and lease timeline...'
+                  listingKind === 'available' ? t.descAvailablePh : t.descWantedPh
                 }
                 className="w-full resize-none border border-rule-strong bg-canvas p-3 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-2 focus:ring-gorilla"
               />
             </div>
 
-            {/* ── Supabase Storage Photo Uploader ── */}
+            {/* Grouped Amenities multi-select checkbox grid */}
+            <div className="sm:col-span-2">
+              <div className="mb-2 flex items-baseline justify-between gap-2">
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                  {t.amenitiesLabel}
+                </span>
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-gorilla-hover">
+                  {selectedAmenities.length} {t.selectedCount}
+                </span>
+              </div>
+
+              <div className="space-y-4 border border-rule-strong bg-surface/60 p-4">
+                {AMENITY_GROUPS.map((groupKey) => {
+                  const groupItems = AMENITIES.filter(
+                    (item) => item.group === groupKey,
+                  )
+                  return (
+                    <div key={groupKey}>
+                      <p className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-gorilla-hover">
+                        {AMENITY_GROUP_LABELS[groupKey][lang]}
+                      </p>
+                      <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                        {groupItems.map((amenity) => {
+                          const Icon = amenity.icon
+                          const checked = selectedAmenities.includes(amenity.key)
+                          return (
+                            <label
+                              key={amenity.key}
+                              className={`flex cursor-pointer items-center gap-2 border px-2.5 py-2 text-xs font-medium transition-colors ${
+                                checked
+                                  ? 'border-gorilla bg-gorilla text-white'
+                                  : 'border-rule-strong bg-canvas text-ink hover:border-gorilla hover:bg-gorilla-tint'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleAmenity(amenity.key)}
+                                className="sr-only"
+                              />
+                              <Icon className="h-3.5 w-3.5 shrink-0" />
+                              <span className="truncate">
+                                {getAmenityLabel(amenity.key, lang)}
+                              </span>
+                            </label>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+
             <div className="sm:col-span-2">
               <div className="mb-1.5 flex items-baseline justify-between gap-2">
                 <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
-                  Photos (Supabase Storage · optional)
+                  {t.photosLabel}
                 </span>
                 <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-gorilla-hover">
-                  {pendingPhotos.length} / {MAX_PHOTOS} photos
+                  {pendingPhotos.length} / {MAX_PHOTOS} {t.photosCount}
                 </span>
               </div>
 
@@ -618,7 +670,6 @@ export function PostListingModal({
                     if (e.target.files?.length) {
                       addFiles(e.target.files)
                     }
-                    // Allow re-selecting the same file after removing it
                     e.target.value = ''
                   }}
                   className="hidden"
@@ -631,12 +682,10 @@ export function PostListingModal({
                 )}
 
                 <p className="mt-2 text-sm font-semibold text-ink">
-                  {remainingSlots <= 0
-                    ? 'Maximum 5 photos selected'
-                    : 'Drag & drop photos here, or click to browse'}
+                  {remainingSlots <= 0 ? t.dropFull : t.dropTitle}
                 </p>
                 <p className="mt-0.5 font-mono text-[10px] uppercase tracking-wider text-ink-muted">
-                  JPG, PNG, or WEBP · Up to 5 photos · Max 5 MB each
+                  {t.dropHint}
                 </p>
               </div>
 
@@ -646,7 +695,6 @@ export function PostListingModal({
                 </p>
               )}
 
-              {/* Crisp thumbnail previews */}
               {pendingPhotos.length > 0 && (
                 <div className="mt-3 grid grid-cols-3 gap-2.5 sm:grid-cols-5">
                   {pendingPhotos.map((photo, index) => (
@@ -656,12 +704,12 @@ export function PostListingModal({
                     >
                       <img
                         src={photo.previewUrl}
-                        alt={`Selected preview ${index + 1}`}
+                        alt={`Preview ${index + 1}`}
                         className="h-full w-full object-cover"
                       />
                       {index === 0 && (
                         <span className="absolute bottom-1 left-1 border border-gorilla-plum bg-gorilla-plum px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-white">
-                          Cover
+                          {t.cover}
                         </span>
                       )}
                       <button
@@ -682,13 +730,12 @@ export function PostListingModal({
               )}
             </div>
 
-            {/* Fallback image URL paste field */}
             <div className="sm:col-span-2">
               <label
                 htmlFor="post-images"
                 className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted"
               >
-                Or paste image URLs (fallback, comma or newline separated)
+                {t.fallbackUrls}
               </label>
               <textarea
                 id="post-images"
@@ -708,12 +755,8 @@ export function PostListingModal({
             </div>
           )}
 
-          {/* Submit bar */}
           <div className="mt-6 flex flex-col-reverse items-stretch justify-between gap-3 border-t border-rule pt-4 sm:flex-row sm:items-center">
-            <p className="font-mono text-[11px] text-ink-muted">
-              Uploads to <code>listing-images</code> &amp; inserts into{' '}
-              <code>listings</code>.
-            </p>
+            <p className="font-mono text-[11px] text-ink-muted">{t.footerHint}</p>
             <div className="flex gap-2">
               <button
                 type="button"
@@ -721,7 +764,7 @@ export function PostListingModal({
                 disabled={submitting}
                 className="h-10 border border-rule-strong bg-canvas px-4 text-xs font-semibold uppercase tracking-wider text-ink hover:bg-surface disabled:opacity-60"
               >
-                Cancel
+                {t.cancel}
               </button>
               <button
                 type="submit"
@@ -731,7 +774,9 @@ export function PostListingModal({
                 {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 {submitting && statusLabel
                   ? statusLabel
-                  : `Publish ${listingKind === 'available' ? 'Property' : 'Profile'}`}
+                  : listingKind === 'available'
+                    ? t.publishAvailable
+                    : t.publishWanted}
               </button>
             </div>
           </div>

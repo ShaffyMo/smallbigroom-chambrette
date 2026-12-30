@@ -1,14 +1,17 @@
-import { Bookmark, LogIn, LogOut, Plus } from 'lucide-react'
+import { Bookmark, LogIn, LogOut, Plus, User } from 'lucide-react'
+import { COPY, type Language } from '../lib/i18n.ts'
 import { isSupabaseConfigured } from '../lib/supabase.ts'
 import type { UserProfile } from '../types/listing.ts'
-import { getInitials } from '../utils/format.ts'
 
 interface NavbarProps {
+  lang: Language
+  onChangeLang: (lang: Language) => void
   userEmail: string | null
   profile: UserProfile | null
   savedCount: number
   savedOnly: boolean
   onToggleSavedOnly: () => void
+  onOpenAccountDrawer: () => void
   onOpenPostModal: () => void
   onOpenAuthModal: () => void
   onSignOut: () => void
@@ -17,28 +20,32 @@ interface NavbarProps {
 }
 
 export function Navbar({
+  lang,
+  onChangeLang,
   userEmail,
   profile,
   savedCount,
   savedOnly,
   onToggleSavedOnly,
+  onOpenAccountDrawer,
   onOpenPostModal,
   onOpenAuthModal,
   onSignOut,
   onOpenInfoModal,
   onResetHome,
 }: NavbarProps) {
+  const t = COPY[lang].nav
   const isSignedIn = Boolean(userEmail)
-  const displayName = profile?.fullName || userEmail || 'Account'
+  const displayName = profile?.fullName || userEmail || t.myAccount
 
   return (
     <header className="sticky top-0 z-40 border-b border-rule-strong bg-canvas/95 backdrop-blur-sm">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:gap-3 sm:px-6 lg:px-8">
         {/* Brand */}
         <button
           type="button"
           onClick={onResetHome}
-          className="group flex shrink-0 items-center gap-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2"
+          className="group flex shrink-0 items-center gap-2.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 sm:gap-3"
           aria-label="smallbigroom-chambrette home"
         >
           <span
@@ -51,23 +58,21 @@ export function Navbar({
             </span>
           </span>
           <span className="flex flex-col leading-none">
-            <span className="font-display text-base font-bold tracking-tight text-ink sm:text-lg">
+            <span className="font-display text-sm font-bold tracking-tight text-ink sm:text-lg">
               smallbigroom
             </span>
-            <span className="font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-ink-muted">
+            <span className="font-mono text-[9px] font-medium uppercase tracking-[0.18em] text-ink-muted sm:text-[10px]">
               chambrette.com
             </span>
           </span>
         </button>
 
         {/* Right actions */}
-        <nav className="flex items-center gap-2 sm:gap-2.5" aria-label="Primary">
+        <nav className="flex items-center gap-1.5 sm:gap-2" aria-label="Primary">
           <span
-            className="hidden items-center gap-1.5 border border-rule px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider text-ink-muted xl:inline-flex"
+            className="hidden items-center gap-1.5 border border-rule px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-ink-muted xl:inline-flex"
             title={
-              isSupabaseConfigured
-                ? 'Connected to Supabase'
-                : 'Supabase configuration needed in .env.local'
+              isSupabaseConfigured ? t.liveDb : t.configNeeded
             }
           >
             <span
@@ -75,48 +80,81 @@ export function Navbar({
                 isSupabaseConfigured ? 'bg-verified' : 'bg-gorilla'
               }`}
             />
-            {isSupabaseConfigured ? 'Live DB' : 'Config needed'}
+            {isSupabaseConfigured ? t.liveDb : t.configNeeded}
           </span>
+
+          {/* Compact sharp EN | FR switch */}
+          <div
+            role="group"
+            aria-label="Language"
+            className="inline-flex h-9 items-stretch border border-rule-strong bg-canvas"
+          >
+            <button
+              type="button"
+              onClick={() => onChangeLang('en')}
+              aria-pressed={lang === 'en'}
+              className={`px-2 font-mono text-[11px] font-bold uppercase tracking-wider transition-colors ${
+                lang === 'en'
+                  ? 'bg-gorilla text-white'
+                  : 'text-ink hover:bg-gorilla-tint'
+              }`}
+            >
+              EN
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeLang('fr')}
+              aria-pressed={lang === 'fr'}
+              className={`border-l border-rule-strong px-2 font-mono text-[11px] font-bold uppercase tracking-wider transition-colors ${
+                lang === 'fr'
+                  ? 'bg-gorilla text-white'
+                  : 'text-ink hover:bg-gorilla-tint'
+              }`}
+            >
+              FR
+            </button>
+          </div>
 
           <button
             type="button"
             onClick={onOpenInfoModal}
             className="hidden px-2 py-2 text-xs font-semibold uppercase tracking-wider text-ink-muted transition-colors hover:text-ink lg:inline-flex"
           >
-            How it works
+            {t.howItWorks}
           </button>
 
           <button
             type="button"
             onClick={onToggleSavedOnly}
             aria-pressed={savedOnly}
-            className={`inline-flex h-9 items-center gap-1.5 border px-2.5 text-xs font-semibold uppercase tracking-wider transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1 sm:px-3 ${
+            title={t.saved}
+            className={`inline-flex h-9 items-center gap-1.5 border px-2 text-xs font-semibold uppercase tracking-wider transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1 sm:px-2.5 ${
               savedOnly
                 ? 'border-ink bg-ink text-white'
                 : 'border-rule bg-canvas text-ink hover:border-ink'
             }`}
           >
             <Bookmark className={`h-3.5 w-3.5 ${savedOnly ? 'fill-current' : ''}`} />
-            <span className="hidden sm:inline">Saved</span>
+            <span className="hidden md:inline">{t.saved}</span>
             <span className="font-mono text-[11px] opacity-80">{savedCount}</span>
           </button>
 
           {isSignedIn ? (
             <div className="flex items-center gap-1.5">
-              <span
-                className="hidden h-9 items-center gap-2 border border-rule bg-gorilla-tint px-2.5 text-xs font-semibold text-gorilla-plum md:inline-flex"
+              <button
+                type="button"
+                onClick={onOpenAccountDrawer}
                 title={displayName}
+                className="inline-flex h-9 items-center gap-1.5 border border-gorilla bg-gorilla-tint px-2.5 text-xs font-bold uppercase tracking-wider text-gorilla-plum transition-colors hover:bg-gorilla hover:text-white"
               >
-                <span className="flex h-5 w-5 items-center justify-center bg-gorilla-plum font-mono text-[10px] font-bold text-white">
-                  {getInitials(displayName)}
-                </span>
-                <span className="max-w-[110px] truncate">{displayName}</span>
-              </span>
+                <User className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">{t.myAccount}</span>
+              </button>
               <button
                 type="button"
                 onClick={onSignOut}
-                title="Sign out"
-                aria-label="Sign out"
+                title={t.signOut}
+                aria-label={t.signOut}
                 className="inline-flex h-9 w-9 items-center justify-center border border-rule bg-canvas text-ink transition-colors hover:border-ink hover:bg-surface"
               >
                 <LogOut className="h-3.5 w-3.5" />
@@ -126,22 +164,21 @@ export function Navbar({
             <button
               type="button"
               onClick={onOpenAuthModal}
-              className="inline-flex h-9 items-center gap-1.5 border border-rule-strong bg-canvas px-3 text-xs font-semibold uppercase tracking-wider text-ink transition-colors hover:border-gorilla hover:bg-gorilla-tint"
+              className="inline-flex h-9 items-center gap-1.5 border border-rule-strong bg-canvas px-2.5 text-xs font-semibold uppercase tracking-wider text-ink transition-colors hover:border-gorilla hover:bg-gorilla-tint"
             >
               <LogIn className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Sign in</span>
+              <span className="hidden sm:inline">{t.signIn}</span>
             </button>
           )}
 
           <button
             type="button"
             onClick={onOpenPostModal}
-            className="inline-flex h-9 items-center gap-1.5 border border-ink bg-ink px-3 text-xs font-semibold uppercase tracking-wider text-white transition-colors hover:border-gorilla hover:bg-gorilla focus:outline-none focus-visible:ring-2 focus-visible:ring-gorilla focus-visible:ring-offset-2 sm:px-4"
+            className="inline-flex h-9 items-center gap-1.5 border border-ink bg-ink px-2.5 text-xs font-semibold uppercase tracking-wider text-white transition-colors hover:border-gorilla hover:bg-gorilla focus:outline-none focus-visible:ring-2 focus-visible:ring-gorilla focus-visible:ring-offset-2 sm:px-3.5"
           >
             <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
-            <span>
-              Post <span className="hidden sm:inline">Property / Profile</span>
-            </span>
+            <span className="hidden sm:inline">{t.postShort}</span>
+            <span className="hidden xl:inline">{t.postLong}</span>
           </button>
         </nav>
       </div>

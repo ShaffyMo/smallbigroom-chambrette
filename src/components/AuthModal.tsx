@@ -1,11 +1,13 @@
 import { AlertCircle, Check, Loader2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { upsertProfile } from '../lib/database.ts'
+import { COPY, type Language } from '../lib/i18n.ts'
 import { supabase, supabaseConfigError } from '../lib/supabase.ts'
 
 type AuthMode = 'signin' | 'signup'
 
 interface AuthModalProps {
+  lang: Language
   isOpen: boolean
   reason?: string | null
   onClose: () => void
@@ -13,11 +15,13 @@ interface AuthModalProps {
 }
 
 export function AuthModal({
+  lang,
   isOpen,
   reason,
   onClose,
   onAuthenticated,
 }: AuthModalProps) {
+  const t = COPY[lang].auth
   const [mode, setMode] = useState<AuthMode>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -88,9 +92,7 @@ export function AuthModal({
           onAuthenticated()
           onClose()
         } else {
-          setConfirmationNote(
-            'Account created! Check your email inbox to confirm your address before signing in.',
-          )
+          setConfirmationNote(t.confirmSent)
         }
       }
     } catch (err) {
@@ -121,7 +123,7 @@ export function AuthModal({
               id="auth-modal-title"
               className="mt-0.5 font-display text-xl font-bold tracking-tight"
             >
-              {mode === 'signin' ? 'Sign in' : 'Create account'}
+              {mode === 'signin' ? t.signIn : t.createAccount}
             </h2>
           </div>
           <button
@@ -141,7 +143,6 @@ export function AuthModal({
             </p>
           )}
 
-          {/* Mode toggle */}
           <div className="mb-5 grid grid-cols-2 border border-ink">
             <button
               type="button"
@@ -156,7 +157,7 @@ export function AuthModal({
                   : 'bg-canvas text-ink hover:bg-gorilla-tint'
               }`}
             >
-              Sign in
+              {t.signIn}
             </button>
             <button
               type="button"
@@ -171,7 +172,7 @@ export function AuthModal({
                   : 'bg-canvas text-ink hover:bg-gorilla-tint'
               }`}
             >
-              Sign up
+              {t.signUp}
             </button>
           </div>
 
@@ -193,7 +194,7 @@ export function AuthModal({
                 onClick={onClose}
                 className="h-10 w-full border border-ink bg-ink text-xs font-bold uppercase tracking-wider text-white hover:bg-gorilla"
               >
-                Done
+                {t.done}
               </button>
             </div>
           ) : (
@@ -205,7 +206,7 @@ export function AuthModal({
                       htmlFor="auth-name"
                       className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted"
                     >
-                      Full name *
+                      {t.fullName} *
                     </label>
                     <input
                       id="auth-name"
@@ -213,7 +214,7 @@ export function AuthModal({
                       required
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
-                      placeholder="e.g. Aline Mukamana"
+                      placeholder="Aline Mukamana"
                       className="h-10 w-full border border-rule-strong bg-canvas px-3 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-gorilla"
                     />
                   </div>
@@ -222,7 +223,7 @@ export function AuthModal({
                       htmlFor="auth-phone"
                       className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted"
                     >
-                      Phone / WhatsApp *
+                      {t.phone} *
                     </label>
                     <input
                       id="auth-phone"
@@ -242,7 +243,7 @@ export function AuthModal({
                   htmlFor="auth-email"
                   className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted"
                 >
-                  Email *
+                  {t.email} *
                 </label>
                 <input
                   id="auth-email"
@@ -260,7 +261,7 @@ export function AuthModal({
                   htmlFor="auth-password"
                   className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted"
                 >
-                  Password *
+                  {t.password} *
                 </label>
                 <input
                   id="auth-password"
@@ -269,7 +270,7 @@ export function AuthModal({
                   minLength={6}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="At least 6 characters"
+                  placeholder={t.passwordPh}
                   className="h-10 w-full border border-rule-strong bg-canvas px-3 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-gorilla"
                 />
               </div>
@@ -280,7 +281,7 @@ export function AuthModal({
                 className="mt-2 inline-flex h-10 w-full items-center justify-center gap-2 border border-gorilla bg-gorilla text-xs font-bold uppercase tracking-wider text-white transition-colors hover:border-gorilla-hover hover:bg-gorilla-hover disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {loading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                {mode === 'signin' ? 'Sign in' : 'Create account'}
+                {mode === 'signin' ? t.signIn : t.createAccount}
               </button>
             </form>
           )}

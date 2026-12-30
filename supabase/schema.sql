@@ -52,6 +52,7 @@ create table if not exists public.listings (
   is_active boolean not null default true,
   contact_phone text not null,
   images text[] not null default '{}',
+  amenities text[] not null default '{}',
   created_at timestamptz not null default now()
 );
 

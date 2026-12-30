@@ -11,13 +11,15 @@ import {
   RotateCcw,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Navigate, Route, Routes, useNavigate } from 'react-router-dom'
+import { AccountDrawer } from './components/AccountDrawer.tsx'
 import { AuthModal } from './components/AuthModal.tsx'
 import { FilterBar } from './components/FilterBar.tsx'
 import { HowItWorksModal } from './components/HowItWorksModal.tsx'
 import { ListingCard } from './components/ListingCard.tsx'
-import { ListingDetailModal } from './components/ListingDetailModal.tsx'
 import { Navbar } from './components/Navbar.tsx'
 import { PostListingModal } from './components/PostListingModal.tsx'
+import { PropertyDetailPage } from './pages/PropertyDetailPage.tsx'
 import { MAX_PRICE_LIMIT } from './data/mockListings.ts'
 import {
   fetchListingCounts,
@@ -28,6 +30,13 @@ import {
   saveListing,
   unsaveListing,
 } from './lib/database.ts'
+import {
+  COPY,
+  loadSavedLanguage,
+  saveLanguage,
+  translatePropertyType,
+  type Language,
+} from './lib/i18n.ts'
 import {
   isSupabaseConfigured,
   supabase,
@@ -53,6 +62,10 @@ const INITIAL_FILTERS: FilterState = {
 }
 
 export default function App() {
+  const navigate = useNavigate()
+  const [lang, setLang] = useState<Language>(() => loadSavedLanguage())
+  const t = COPY[lang]
+
   const [user, setUser] = useState<User | null>(null)
   const [profile, setProfile] = useState<UserProfile | null>(null)
 
@@ -69,8 +82,8 @@ export default function App() {
   const [filters, setFilters] = useState<FilterState>(INITIAL_FILTERS)
   const [savedIds, setSavedIds] = useState<string[]>([])
 
-  const [selectedListing, setSelectedListing] = useState<Listing | null>(null)
   const [isPostModalOpen, setIsPostModalOpen] = useState(false)
+  const [isAccountDrawerOpen, setIsAccountDrawerOpen] = useState(false)
   const [isInfoModalOpen, setIsInfoModalOpen] = useState(false)
   const [authModalState, setAuthModalState] = useState<{
     open: boolean
@@ -79,12 +92,16 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null)
 
   useEffect(() => {
+    saveLanguage(lang)
+    document.documentElement.lang = lang
+  }, [lang])
+
+  useEffect(() => {
     if (!toast) return
     const timer = window.setTimeout(() => setToast(null), 3400)
     return () => window.clearTimeout(timer)
   }, [toast])
 
-  /* ── Auth session listener ── */
   useEffect(() => {
     if (!supabase) return
 
@@ -108,11 +125,8 @@ export default function App() {
     }
   }, [])
 
-  /* ── Sync profile + saved_listings when user changes ── */
   useEffect(() => {
-    if (!supabase || !user) {
-      return
-    }
+    if (!supabase || !user) return
 
     let cancelled = false
     const userId = user.id
@@ -150,7 +164,6 @@ export default function App() {
     [user, savedIds],
   )
 
-  /* ── Live counts from Supabase `listings` ── */
   useEffect(() => {
     if (!supabase) return
 
@@ -178,13 +191,9 @@ export default function App() {
 
   const savedFilterKey = filters.savedOnly ? effectiveSavedIds.join(',') : ''
 
-  /* ── Live filtered read from Supabase `listings` ── */
   useEffect(() => {
     if (!supabase) return
-
-    if (filters.savedOnly && !user) {
-      return
-    }
+    if (filters.savedOnly && !user) return
 
     let cancelled = false
     const savedFilterIds = savedFilterKey ? savedFilterKey.split(',') : []
@@ -237,6 +246,7 @@ export default function App() {
   const handleResetHome = () => {
     setActiveTab('available')
     setFilters(INITIAL_FILTERS)
+    navigate('/')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
@@ -245,18 +255,18 @@ export default function App() {
     await supabase.auth.signOut()
     setProfile(null)
     setSavedIds([])
+    setIsAccountDrawerOpen(false)
     setFilters((prev) => ({ ...prev, savedOnly: false }))
-    setToast('Signed out')
+    setToast(t.toasts.signedOut)
   }
 
   const handleOpenPostModal = () => {
     if (!isSupabaseConfigured) {
-      setToast('Configure Supabase in .env.local before posting.')
       setIsInfoModalOpen(true)
       return
     }
     if (!user) {
-      openAuthModal('Sign in to publish a property or seeker profile.')
+      openAuthModal(t.auth.needPost)
       return
     }
     setIsPostModalOpen(true)
@@ -264,16 +274,15 @@ export default function App() {
 
   const handleToggleSave = async (id: string) => {
     if (!isSupabaseConfigured) {
-      setToast('Configure Supabase in .env.local to save listings.')
+      setIsInfoModalOpen(true)
       return
     }
     if (!user) {
-      openAuthModal('Sign in to bookmark properties to your account.')
+      openAuthModal(t.auth.needSave)
       return
     }
 
     const currentlySaved = savedIds.includes(id)
-    // Optimistic update
     setSavedIds((prev) =>
       currentlySaved ? prev.filter((item) => item !== id) : [...prev, id],
     )
@@ -281,26 +290,25 @@ export default function App() {
     try {
       if (currentlySaved) {
         await unsaveListing(user.id, id)
-        setToast('Removed from saved_listings')
+        setToast(t.toasts.unsaved)
       } else {
         await saveListing(user.id, id)
-        setToast('Saved to your shortlist')
+        setToast(t.toasts.saved)
       }
     } catch (err) {
-      // Roll back on failure
       setSavedIds((prev) =>
         currentlySaved ? [...prev, id] : prev.filter((item) => item !== id),
       )
       setToast(
-        err instanceof Error ? `Save failed: ${err.message}` : 'Could not update bookmark.',
+        err instanceof Error ? `Save failed: ${err.message}` : 'Bookmark error.',
       )
     }
   }
 
   const handleCreateListing = async (input: NewListingInput) => {
     if (!user) {
-      openAuthModal('Sign in to publish a listing.')
-      throw new Error('You must be signed in to publish.')
+      openAuthModal(t.auth.needPost)
+      throw new Error('Sign in required.')
     }
 
     const created = await insertListing(input, user.id)
@@ -309,9 +317,10 @@ export default function App() {
     setRefreshTick((tick) => tick + 1)
     setToast(
       created.listingKind === 'available'
-        ? `${created.propertyType} published live`
-        : 'Seeker profile published live',
+        ? `${translatePropertyType(created.propertyType, lang)} ${t.toasts.publishedProperty}`
+        : t.toasts.publishedProfile,
     )
+    navigate(`/property/${created.id}`)
   }
 
   const hasActiveFilters =
@@ -330,13 +339,17 @@ export default function App() {
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-ink">
       <Navbar
+        lang={lang}
+        onChangeLang={setLang}
         userEmail={user?.email ?? null}
         profile={effectiveProfile}
         savedCount={effectiveSavedIds.length}
         savedOnly={filters.savedOnly}
-        onToggleSavedOnly={() =>
+        onToggleSavedOnly={() => {
           handleFilterChange({ savedOnly: !filters.savedOnly })
-        }
+          navigate('/')
+        }}
+        onOpenAccountDrawer={() => setIsAccountDrawerOpen(true)}
         onOpenPostModal={handleOpenPostModal}
         onOpenAuthModal={() => openAuthModal(null)}
         onSignOut={() => void handleSignOut()}
@@ -345,34 +358,38 @@ export default function App() {
       />
 
       <main className="flex-1">
-        {/* Full-bleed bold Purple Gorilla Hero + primary toggle */}
+        <Routes>
+          <Route
+            path="/"
+            element={
+              <>
+        {/* Bold Purple Gorilla Hero */}
         <section className="w-full bg-gorilla-hover text-white">
-          <div className="mx-auto max-w-7xl px-4 pb-10 pt-10 sm:px-6 sm:pb-12 sm:pt-14 lg:px-8">
-            <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
+          <div className="mx-auto max-w-7xl px-4 pb-8 pt-8 sm:px-6 sm:pb-10 sm:pt-10 lg:px-8">
+            <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
               <div className="max-w-2xl">
                 <p className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-gorilla-lavender">
                   <span
                     className="h-1.5 w-1.5 bg-gorilla-lavender"
                     aria-hidden="true"
                   />
-                  Rwanda Property &amp; Roommate Directory
+                  {t.hero.eyebrow}
                 </p>
-                <h1 className="mt-3 font-display text-4xl font-bold leading-[1.02] tracking-tight text-white sm:text-5xl lg:text-6xl">
-                  Rooms, homes &amp; stays
-                  <br />
-                  across Rwanda.
+                <h1 className="mt-3 font-display text-3xl font-bold leading-[1.06] tracking-tight text-white sm:text-4xl lg:text-[2.85rem]">
+                  {t.hero.headlineLines.map((line) => (
+                    <span key={line} className="block">
+                      {line}
+                    </span>
+                  ))}
                 </h1>
-                <p className="mt-4 max-w-xl text-base leading-relaxed text-white/85 sm:text-[17px]">
-                  Direct access to rooms, apartments, houses, guesthouses, and
-                  commercial spaces across Kigali, Musanze, Rubavu, Huye, and beyond.
-                  No broker noise.
+                <p className="mt-3.5 max-w-xl text-sm leading-relaxed text-white/85 sm:text-base">
+                  {t.hero.subtitle}
                 </p>
               </div>
 
-              {/* High-contrast Properties Available / Looking for a Place toggle */}
               <div className="w-full shrink-0 lg:w-auto">
                 <p className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-gorilla-lavender">
-                  Browse directory
+                  {t.hero.browseDirectory}
                 </p>
                 <div
                   role="tablist"
@@ -384,13 +401,13 @@ export default function App() {
                     role="tab"
                     aria-selected={activeTab === 'available'}
                     onClick={() => setActiveTab('available')}
-                    className={`flex h-13 items-center justify-center gap-2 px-4 text-[11px] font-bold uppercase tracking-wider transition-colors sm:gap-2.5 sm:px-6 sm:text-xs ${
+                    className={`flex h-13 items-center justify-center gap-2 px-3 text-[10px] font-bold uppercase tracking-wider transition-colors sm:gap-2.5 sm:px-6 sm:text-xs ${
                       activeTab === 'available'
                         ? 'bg-white text-gorilla-hover'
                         : 'bg-gorilla-plum text-white hover:bg-gorilla'
                     }`}
                   >
-                    <span>Properties Available</span>
+                    <span>{t.hero.tabAvailable}</span>
                     <span
                       className={`font-mono text-[11px] ${
                         activeTab === 'available' ? 'text-gorilla' : 'text-white/75'
@@ -405,13 +422,13 @@ export default function App() {
                     role="tab"
                     aria-selected={activeTab === 'wanted'}
                     onClick={() => setActiveTab('wanted')}
-                    className={`flex h-13 items-center justify-center gap-2 border-l-2 border-white px-4 text-[11px] font-bold uppercase tracking-wider transition-colors sm:gap-2.5 sm:px-6 sm:text-xs ${
+                    className={`flex h-13 items-center justify-center gap-2 border-l-2 border-white px-3 text-[10px] font-bold uppercase tracking-wider transition-colors sm:gap-2.5 sm:px-6 sm:text-xs ${
                       activeTab === 'wanted'
                         ? 'bg-white text-gorilla-hover'
                         : 'bg-gorilla-plum text-white hover:bg-gorilla'
                     }`}
                   >
-                    <span>Looking for a Place</span>
+                    <span>{t.hero.tabWanted}</span>
                     <span
                       className={`font-mono text-[11px] ${
                         activeTab === 'wanted' ? 'text-gorilla' : 'text-white/75'
@@ -426,8 +443,8 @@ export default function App() {
           </div>
         </section>
 
-        {/* Filter bar */}
         <FilterBar
+          lang={lang}
           activeTab={activeTab}
           filters={filters}
           resultCount={visibleListings.length}
@@ -436,7 +453,6 @@ export default function App() {
           onReset={handleResetFilters}
         />
 
-        {/* Listings Grid / Empty / Config / Error states */}
         <section
           aria-live="polite"
           className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8"
@@ -444,90 +460,82 @@ export default function App() {
           {filters.savedOnly && user && (
             <div className="mb-6 flex items-center justify-between border border-ink bg-surface px-4 py-3 text-sm">
               <span className="font-medium text-ink">
-                Showing your saved{' '}
+                {t.states.savedBannerPrefix}{' '}
                 <strong>
                   {activeTab === 'available'
-                    ? 'properties available'
-                    : 'seeker profiles'}
+                    ? t.hero.tabAvailable.toLowerCase()
+                    : t.hero.tabWanted.toLowerCase()}
                 </strong>{' '}
-                from Supabase.
+                {t.states.savedBannerSuffix}
               </span>
               <button
                 type="button"
                 onClick={() => handleFilterChange({ savedOnly: false })}
                 className="font-mono text-xs font-semibold uppercase tracking-wider text-ink underline underline-offset-4 hover:text-gorilla"
               >
-                Show all
+                {t.states.showAll}
               </button>
             </div>
           )}
 
-          {/* 1. Supabase env not configured safely */}
           {!isSupabaseConfigured ? (
             <div className="flex flex-col items-center justify-center border-2 border-dashed border-gorilla bg-gorilla-tint px-6 py-16 text-center">
               <Database className="h-8 w-8 text-gorilla" />
               <p className="mt-3 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-gorilla">
-                Supabase connection needed
+                {t.states.configEyebrow}
               </p>
               <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-ink">
-                Finish configuring your .env.local keys
+                {t.states.configTitle}
               </h2>
               <p className="mt-2 max-w-xl text-sm leading-relaxed text-ink-muted">
-                {supabaseConfigError} Update <code>.env.local</code> with your project
-                URL (<code>https://&lt;project-ref&gt;.supabase.co</code>) and public
-                anon/publishable key, then restart <code>npm run dev</code>.
+                {supabaseConfigError}
               </p>
               <button
                 type="button"
                 onClick={() => setIsInfoModalOpen(true)}
                 className="mt-6 inline-flex h-10 items-center gap-2 border border-gorilla bg-gorilla px-5 text-xs font-bold uppercase tracking-wider text-white hover:bg-gorilla-hover"
               >
-                View setup details
+                {t.states.configCta}
               </button>
             </div>
           ) : showSavedSignedOut ? (
-            /* 2. Viewing Saved tab while logged out */
             <div className="flex flex-col items-center justify-center border-2 border-dashed border-rule-strong bg-surface px-6 py-16 text-center">
               <Bookmark className="h-8 w-8 text-gorilla" />
               <p className="mt-3 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-muted">
-                Sign in required
+                {t.states.savedSignInEyebrow}
               </p>
               <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-ink">
-                Sign in to view your saved listings
+                {t.states.savedSignInTitle}
               </h2>
               <p className="mt-2 max-w-md text-sm text-ink-muted">
-                Your bookmarks sync securely with Supabase <code>saved_listings</code>{' '}
-                across devices once you are logged in.
+                {t.states.savedSignInBody}
               </p>
               <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
                 <button
                   type="button"
-                  onClick={() =>
-                    openAuthModal('Sign in to access your bookmarked properties.')
-                  }
+                  onClick={() => openAuthModal(t.auth.needSave)}
                   className="inline-flex h-10 items-center gap-2 border border-gorilla bg-gorilla px-5 text-xs font-bold uppercase tracking-wider text-white hover:bg-gorilla-hover"
                 >
                   <LogIn className="h-3.5 w-3.5" />
-                  Sign in
+                  {t.nav.signIn}
                 </button>
                 <button
                   type="button"
                   onClick={() => handleFilterChange({ savedOnly: false })}
                   className="inline-flex h-10 items-center gap-2 border border-ink bg-canvas px-4 text-xs font-bold uppercase tracking-wider text-ink hover:bg-surface-hover"
                 >
-                  Browse all listings
+                  {t.states.browseAll}
                 </button>
               </div>
             </div>
           ) : loadError ? (
-            /* 3. Database fetch error fallback */
             <div className="flex flex-col items-center justify-center border-2 border-dashed border-ink bg-surface px-6 py-16 text-center">
               <AlertCircle className="h-8 w-8 text-gorilla" />
               <p className="mt-3 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-gorilla">
-                Could not load listings
+                {t.states.errorEyebrow}
               </p>
               <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-ink">
-                Something interrupted the live feed
+                {t.states.errorTitle}
               </h2>
               <p className="mt-2 max-w-lg text-sm text-ink-muted">{loadError}</p>
               <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
@@ -537,19 +545,18 @@ export default function App() {
                   className="inline-flex h-10 items-center gap-2 border border-gorilla bg-gorilla px-5 text-xs font-bold uppercase tracking-wider text-white hover:bg-gorilla-hover"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
-                  Retry
+                  {t.states.retry}
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsInfoModalOpen(true)}
                   className="inline-flex h-10 items-center gap-2 border border-ink bg-canvas px-4 text-xs font-bold uppercase tracking-wider text-ink hover:bg-surface-hover"
                 >
-                  Check schema
+                  {t.states.checkSchema}
                 </button>
               </div>
             </div>
           ) : isLoading ? (
-            /* 4. Loading skeleton grid */
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
               {Array.from({ length: 6 }).map((_, index) => (
                 <div
@@ -567,71 +574,86 @@ export default function App() {
               ))}
             </div>
           ) : visibleListings.length > 0 ? (
-            /* 5. Live results grid */
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
               {visibleListings.map((listing) => (
                 <ListingCard
                   key={listing.id}
+                  lang={lang}
                   listing={listing}
                   isSaved={effectiveSavedIds.includes(listing.id)}
                   onToggleSave={(id) => void handleToggleSave(id)}
-                  onSelect={setSelectedListing}
+                  onSelect={(item) => navigate(`/property/${item.id}`)}
                 />
               ))}
             </div>
           ) : (
-            /* 6. Friendly empty state (empty table or no filter matches) */
-            <div className="flex flex-col items-center justify-center border-2 border-dashed border-rule-strong bg-surface px-6 py-16 text-center">
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-muted">
-                {hasActiveFilters ? '0 matching entries' : 'No live listings yet'}
-              </p>
-              <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-ink">
+            /* Intentional, sharp empty state (zero mock data) */
+            <div className="flex flex-col items-center justify-center border-2 border-ink bg-gorilla-tint px-6 py-20 text-center shadow-[6px_6px_0px_#4c1d95]">
+              <span
+                className="mb-5 flex h-14 w-14 items-stretch border-2 border-gorilla-plum bg-canvas"
+                aria-hidden="true"
+              >
+                <span className="w-1/3 border-r-2 border-gorilla-plum bg-gorilla-plum" />
+                <span className="flex w-2/3 flex-col justify-end p-1.5">
+                  <span className="h-1.5 w-full bg-gorilla" />
+                </span>
+              </span>
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-gorilla">
                 {hasActiveFilters
-                  ? `No ${activeTab === 'available' ? 'properties' : 'profiles'} fit these filters`
+                  ? t.states.emptyFilteredEyebrow
+                  : t.states.emptyLiveEyebrow}
+              </p>
+              <h2 className="mt-2 max-w-xl font-display text-3xl font-bold leading-tight tracking-tight text-ink">
+                {hasActiveFilters
+                  ? activeTab === 'available'
+                    ? t.states.emptyFilteredAvailable
+                    : t.states.emptyFilteredWanted
                   : activeTab === 'available'
-                    ? 'Be the first to list a property in Rwanda'
-                    : 'No one has posted a seeker profile yet'}
+                    ? t.states.emptyLiveAvailable
+                    : t.states.emptyLiveWanted}
               </h2>
-              <p className="mt-2 max-w-md text-sm text-ink-muted">
+              <p className="mt-3 max-w-md text-sm leading-relaxed text-ink-muted">
                 {hasActiveFilters
-                  ? 'Try raising your RWF budget limit, choosing All Types or All Rwanda, or clearing your search.'
-                  : 'Your Supabase feed is connected and ready. Publish the first listing to see it appear here live.'}
+                  ? t.states.emptyFilteredBody
+                  : t.states.emptyLiveBody}
               </p>
-              <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+              <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
                 {hasActiveFilters && (
                   <button
                     type="button"
                     onClick={handleResetFilters}
-                    className="inline-flex h-10 items-center gap-2 border border-ink bg-canvas px-4 text-xs font-bold uppercase tracking-wider text-ink hover:bg-surface-hover"
+                    className="inline-flex h-11 items-center gap-2 border-2 border-ink bg-canvas px-5 text-xs font-bold uppercase tracking-wider text-ink hover:bg-surface-hover"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
-                    Clear all filters
+                    {t.states.clearAllFilters}
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={handleOpenPostModal}
-                  className="inline-flex h-10 items-center gap-2 border border-gorilla bg-gorilla px-4 text-xs font-bold uppercase tracking-wider text-white hover:border-gorilla-hover hover:bg-gorilla-hover"
+                  className="inline-flex h-11 items-center gap-2 border-2 border-gorilla bg-gorilla px-6 text-xs font-bold uppercase tracking-wider text-white shadow-[3px_3px_0px_#0a0a0a] transition-colors hover:border-gorilla-hover hover:bg-gorilla-hover"
                 >
-                  <Plus className="h-3.5 w-3.5" />
-                  Post {activeTab === 'available' ? 'a property' : 'your profile'}
+                  <Plus className="h-4 w-4 stroke-[2.5]" />
+                  {activeTab === 'available'
+                    ? t.states.postPropertyBtn
+                    : t.states.postProfileBtn}
                 </button>
               </div>
             </div>
           )}
 
-          {/* Cross-mode callout strip */}
+          {/* Bottom deep-purple CTA banner */}
           <div className="mt-14 flex flex-col items-start justify-between gap-4 border-2 border-ink bg-gorilla-deep p-6 text-white sm:flex-row sm:items-center sm:p-8">
             <div>
               <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-white/75">
                 {activeTab === 'available'
-                  ? 'Have a place to list or looking for a roommate?'
-                  : 'Ready to move right away?'}
+                  ? t.banner.eyebrowAvailable
+                  : t.banner.eyebrowWanted}
               </p>
               <h2 className="mt-1 font-display text-2xl font-bold tracking-tight">
                 {activeTab === 'available'
-                  ? `Browse ${counts.wanted} active Looking for a Place profiles`
-                  : `Browse ${counts.available} Properties Available across Rwanda`}
+                  ? `${t.banner.titleAvailablePrefix} ${counts.wanted} ${t.banner.titleAvailableSuffix}`
+                  : `${t.banner.titleWantedPrefix} ${counts.available} ${t.banner.titleWantedSuffix}`}
               </h2>
             </div>
             <button
@@ -642,17 +664,37 @@ export default function App() {
               }}
               className="inline-flex h-11 shrink-0 items-center gap-2 border border-white bg-white px-5 text-xs font-bold uppercase tracking-wider text-ink transition-colors hover:border-gorilla-tint hover:bg-gorilla-tint hover:text-gorilla-deep"
             >
-              Switch to{' '}
               {activeTab === 'available'
-                ? 'Looking for a Place'
-                : 'Properties Available'}
+                ? t.banner.ctaAvailable
+                : t.banner.ctaWanted}
               <ArrowRight className="h-4 w-4" />
             </button>
           </div>
         </section>
+              </>
+            }
+          />
+
+          <Route
+            path="/property/:id"
+            element={
+              <PropertyDetailPage
+                key={user?.id ?? 'anon'}
+                lang={lang}
+                currentUserId={user?.id ?? null}
+                profile={effectiveProfile}
+                savedIds={effectiveSavedIds}
+                onToggleSave={(id) => void handleToggleSave(id)}
+                onRequireAuth={(reason) => openAuthModal(reason)}
+                onToast={(msg) => setToast(msg)}
+              />
+            }
+          />
+
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
       </main>
 
-      {/* Footer */}
       <footer className="border-t border-rule-strong bg-surface/60">
         <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 px-4 py-8 text-xs text-ink-muted sm:flex-row sm:items-center sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -664,56 +706,50 @@ export default function App() {
               by Purple Gorilla
             </span>
             <span className="font-mono text-[11px] uppercase tracking-wider">
-              Rwanda · {isSupabaseConfigured ? 'Supabase live' : 'Config needed'}
+              {t.footer.rwanda} ·{' '}
+              {isSupabaseConfigured
+                ? t.footer.supabaseLive
+                : t.footer.configNeeded}
             </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-5 font-mono text-[11px] uppercase tracking-wider">
             <button
               type="button"
-              onClick={() => setActiveTab('available')}
+              onClick={() => {
+                setActiveTab('available')
+                navigate('/')
+                window.scrollTo({ top: 0, behavior: 'smooth' })
+              }}
               className="hover:text-ink"
             >
-              Properties ({counts.available})
+              {t.footer.properties} ({counts.available})
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab('wanted')}
+              onClick={() => {
+                setActiveTab('wanted')
+                navigate('/')
+                window.scrollTo({ top: 0, behavior: 'smooth' })
+              }}
               className="hover:text-ink"
             >
-              Seekers ({counts.wanted})
+              {t.footer.seekers} ({counts.wanted})
             </button>
             <button
               type="button"
               onClick={() => setIsInfoModalOpen(true)}
               className="hover:text-ink"
             >
-              Supabase setup
+              {t.footer.supabaseSetup}
             </button>
           </div>
         </div>
       </footer>
 
-      {/* Modals */}
-      <ListingDetailModal
-        key={selectedListing?.id ?? 'closed-detail'}
-        listing={selectedListing}
-        isSaved={
-          selectedListing ? effectiveSavedIds.includes(selectedListing.id) : false
-        }
-        currentUserId={user?.id ?? null}
-        profile={effectiveProfile}
-        onToggleSave={(id) => void handleToggleSave(id)}
-        onRequireAuth={(reason) => {
-          setSelectedListing(null)
-          openAuthModal(reason)
-        }}
-        onClose={() => setSelectedListing(null)}
-        onMessageSent={(recipient) => setToast(`Message sent to ${recipient}`)}
-      />
-
       <PostListingModal
         key={`${isPostModalOpen ? 'open' : 'closed'}-${activeTab}-${user?.id ?? 'anon'}`}
+        lang={lang}
         isOpen={isPostModalOpen}
         defaultKind={activeTab}
         ownerId={user?.id ?? null}
@@ -722,23 +758,38 @@ export default function App() {
         onSubmit={handleCreateListing}
       />
 
+      {user && (
+        <AccountDrawer
+          key={`${isAccountDrawerOpen ? 'open' : 'closed'}-${user.id}`}
+          isOpen={isAccountDrawerOpen}
+          userId={user.id}
+          userEmail={user.email ?? null}
+          profile={effectiveProfile}
+          lang={lang}
+          onClose={() => setIsAccountDrawerOpen(false)}
+          onListingsChanged={() => setRefreshTick((tick) => tick + 1)}
+          onToast={(msg) => setToast(msg)}
+        />
+      )}
+
       <AuthModal
         key={`${authModalState.open ? 'open' : 'closed'}-${authModalState.reason ?? ''}`}
+        lang={lang}
         isOpen={authModalState.open}
         reason={authModalState.reason}
         onClose={() => setAuthModalState({ open: false, reason: null })}
         onAuthenticated={() => {
           setRefreshTick((tick) => tick + 1)
-          setToast('Signed in to Supabase')
+          setToast(t.toasts.signedIn)
         }}
       />
 
       <HowItWorksModal
+        lang={lang}
         isOpen={isInfoModalOpen}
         onClose={() => setIsInfoModalOpen(false)}
       />
 
-      {/* Toast notification */}
       {toast && (
         <div
           role="status"

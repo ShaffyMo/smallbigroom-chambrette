@@ -10,18 +10,20 @@ import {
   Sofa,
   Users,
 } from 'lucide-react'
-import type { Listing } from '../types/listing.ts'
 import {
-  formatBillingSuffix,
-  formatMoveIn,
-  formatRelativePosted,
-  formatRWF,
-  getInitials,
-  isAvailableNow,
-} from '../utils/format.ts'
+  COPY,
+  translateBillingSuffix,
+  translateMoveIn,
+  translatePropertyType,
+  translateRelativePosted,
+  type Language,
+} from '../lib/i18n.ts'
+import type { Listing } from '../types/listing.ts'
+import { formatRWF, getInitials, isAvailableNow } from '../utils/format.ts'
 import { RoomBlueprint } from './RoomBlueprint.tsx'
 
 interface ListingCardProps {
+  lang: Language
   listing: Listing
   isSaved: boolean
   onToggleSave: (id: string) => void
@@ -29,11 +31,13 @@ interface ListingCardProps {
 }
 
 export function ListingCard({
+  lang,
   listing,
   isSaved,
   onToggleSave,
   onSelect,
 }: ListingCardProps) {
+  const t = COPY[lang].card
   const isAvailable = listing.listingKind === 'available'
   const availableNow = isAvailableNow(listing.availableFrom)
 
@@ -56,7 +60,6 @@ export function ListingCard({
       className="group flex cursor-pointer flex-col border border-rule-strong bg-canvas transition-all duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_#4c1d95] focus:outline-none focus-visible:ring-2 focus-visible:ring-gorilla focus-visible:ring-offset-2"
     >
       {isAvailable ? (
-        /* ── Available property visual header (4:3 blueprint or photo) ── */
         <div className="relative aspect-[4/3] w-full overflow-hidden border-b border-rule-strong">
           <RoomBlueprint
             id={listing.id}
@@ -68,7 +71,6 @@ export function ListingCard({
             title={listing.title}
           />
 
-          {/* Top-left availability badge */}
           <span
             className={`absolute left-3 top-3 inline-flex items-center gap-1.5 border px-2 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider ${
               availableNow
@@ -82,14 +84,13 @@ export function ListingCard({
                 aria-hidden="true"
               />
             )}
-            {formatMoveIn(listing.availableFrom)}
+            {translateMoveIn(listing.availableFrom, lang)}
           </span>
 
-          {/* Top-right save button */}
           <button
             type="button"
             onClick={handleSaveClick}
-            aria-label={isSaved ? 'Remove from saved' : 'Save property'}
+            aria-label={isSaved ? t.unsaveLabel : t.saveLabel}
             aria-pressed={isSaved}
             className={`absolute right-3 top-3 flex h-8 w-8 items-center justify-center border transition-colors ${
               isSaved
@@ -101,7 +102,6 @@ export function ListingCard({
           </button>
         </div>
       ) : (
-        /* ── Seeker high-contrast deep Purple Gorilla header ── */
         <div className="relative flex items-start justify-between gap-4 border-b border-rule-strong bg-gorilla-plum p-5 text-white">
           <div className="flex items-center gap-3.5">
             <div
@@ -119,12 +119,12 @@ export function ListingCard({
                 {listing.verified && (
                   <BadgeCheck
                     className="h-4 w-4 shrink-0 text-gorilla-lavender"
-                    aria-label="Verified profile"
+                    aria-label="Verified"
                   />
                 )}
               </div>
               <p className="truncate font-mono text-[11px] uppercase tracking-wider text-gorilla-lavender/90">
-                {listing.occupation ?? 'Property seeker'}
+                {listing.occupation ?? t.seekerFallback}
               </p>
             </div>
           </div>
@@ -132,7 +132,7 @@ export function ListingCard({
           <button
             type="button"
             onClick={handleSaveClick}
-            aria-label={isSaved ? 'Remove from saved' : 'Save profile'}
+            aria-label={isSaved ? t.unsaveLabel : t.saveLabel}
             aria-pressed={isSaved}
             className={`flex h-8 w-8 shrink-0 items-center justify-center border transition-colors ${
               isSaved
@@ -147,31 +147,28 @@ export function ListingCard({
 
       {/* Card body */}
       <div className="flex flex-1 flex-col p-4 sm:p-5">
-        {/* Property type + posted time */}
         <div className="mb-2 flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1 border border-gorilla-hover/35 bg-gorilla-tint px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-gorilla-hover">
             <Building2 className="h-3 w-3" />
-            {listing.propertyType}
+            {translatePropertyType(listing.propertyType, lang)}
           </span>
           <span className="font-mono text-[10px] font-medium uppercase tracking-wider text-ink-subtle">
-            {formatRelativePosted(listing.createdAt)}
+            {translateRelativePosted(listing.createdAt, lang)}
           </span>
         </div>
 
-        {/* Price line */}
         <p className="font-mono text-lg font-bold tracking-tight text-ink sm:text-[19px]">
           {!isAvailable && (
             <span className="mr-1.5 text-[11px] font-medium uppercase tracking-wider text-ink-muted">
-              max
+              {t.maxPrefix}
             </span>
           )}
           {formatRWF(listing.priceRwf)}
           <span className="ml-1 text-xs font-medium text-ink-muted">
-            {formatBillingSuffix(listing.billingPeriod)}
+            {translateBillingSuffix(listing.billingPeriod, lang)}
           </span>
         </p>
 
-        {/* District & neighborhood */}
         <p className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-ink-muted">
           <MapPin className="h-3.5 w-3.5 shrink-0 text-ink" />
           <span className="truncate">
@@ -179,21 +176,18 @@ export function ListingCard({
           </span>
         </p>
 
-        {/* Headline */}
         <h3 className="mt-2.5 line-clamp-2 font-display text-[17px] font-bold leading-snug tracking-tight text-ink group-hover:underline group-hover:decoration-2 group-hover:underline-offset-4">
           {listing.title}
         </h3>
 
-        {/* Excerpt */}
         <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-ink-muted">
           {listing.description}
         </p>
 
-        {/* Spec badges */}
         <div className="mt-4 flex flex-wrap gap-1.5">
           <span className="inline-flex items-center gap-1 border border-rule bg-surface px-2 py-0.5 font-mono text-[11px] font-medium text-ink">
             <Sofa className="h-3 w-3" />
-            {listing.furnished ? 'Furnished' : 'Unfurnished'}
+            {listing.furnished ? t.furnished : t.unfurnished}
           </span>
 
           <span
@@ -204,32 +198,32 @@ export function ListingCard({
             }`}
           >
             <Receipt className="h-3 w-3" />
-            {listing.billsIncluded ? 'Bills incl.' : '+ Bills'}
+            {listing.billsIncluded ? t.billsIncl : t.plusBills}
           </span>
 
           {isAvailable && listing.bedrooms !== undefined && (
             <span className="inline-flex items-center gap-1 border border-rule bg-surface px-2 py-0.5 font-mono text-[11px] font-medium text-ink">
               <BedDouble className="h-3 w-3" />
-              {listing.bedrooms} BR
+              {listing.bedrooms} {t.bedroomShort}
             </span>
           )}
 
           {isAvailable && listing.currentFlatmates !== undefined && (
             <span className="inline-flex items-center gap-1 border border-rule bg-surface px-2 py-0.5 font-mono text-[11px] font-medium text-ink">
               <Users className="h-3 w-3" />
-              {listing.currentFlatmates} flatmate{listing.currentFlatmates === 1 ? '' : 's'}
+              {listing.currentFlatmates}{' '}
+              {listing.currentFlatmates === 1 ? t.flatmate : t.flatmates}
             </span>
           )}
 
           {!isAvailable && (
             <span className="inline-flex items-center gap-1 border border-rule bg-surface px-2 py-0.5 font-mono text-[11px] font-medium text-ink">
               <Calendar className="h-3 w-3" />
-              {formatMoveIn(listing.availableFrom)}
+              {translateMoveIn(listing.availableFrom, lang)}
             </span>
           )}
         </div>
 
-        {/* Footer row */}
         <div className="mt-auto pt-5">
           <div className="flex items-center justify-between gap-2 border-t border-rule pt-3.5 text-xs">
             <div className="flex min-w-0 items-center gap-1.5">
@@ -241,19 +235,19 @@ export function ListingCard({
                   {listing.verified && (
                     <BadgeCheck
                       className="h-3.5 w-3.5 shrink-0 text-gorilla"
-                      aria-label="Verified host"
+                      aria-label="Verified"
                     />
                   )}
                 </>
               ) : (
                 <span className="truncate font-mono text-[11px] text-ink-muted">
-                  {listing.duration} · {listing.moveInFlexibility ?? 'Flexible'}
+                  {listing.moveInFlexibility ?? t.flexible}
                 </span>
               )}
             </div>
 
             <span className="inline-flex shrink-0 items-center gap-0.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-ink transition-colors group-hover:text-gorilla">
-              Inspect
+              {t.inspect}
               <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
             </span>
           </div>

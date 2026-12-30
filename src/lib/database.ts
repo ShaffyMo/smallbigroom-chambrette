@@ -2,12 +2,15 @@ import { MAX_PRICE_LIMIT } from '../data/mockListings.ts'
 import type {
   BillingPeriod,
   FilterState,
+  InboxConversation,
+  InboxMessage,
   Listing,
   ListingKind,
   NewListingInput,
   NewMessageInput,
   PropertyType,
   StayDuration,
+  UpdateListingInput,
   UserProfile,
 } from '../types/listing.ts'
 import { supabase, supabaseConfigError } from './supabase.ts'
@@ -30,6 +33,7 @@ interface ListingRow {
   is_active: boolean | null
   contact_phone: string
   images: string[] | null
+  amenities?: string[] | null
   created_at?: string | null
 
   /* Optional columns if present on the table */
@@ -90,6 +94,7 @@ function mapListingRow(
     isActive: row.is_active ?? true,
     contactPhone: row.contact_phone ?? ownerProfile?.phone ?? '',
     images: Array.isArray(row.images) ? row.images.filter(Boolean) : [],
+    amenities: Array.isArray(row.amenities) ? row.amenities.filter(Boolean) : [],
     createdAt: row.created_at ?? new Date().toISOString(),
 
     contactName:
@@ -272,6 +277,31 @@ export async function fetchListingCounts(): Promise<{
   }
 }
 
+export async function fetchListingById(
+  listingId: string,
+): Promise<Listing | null> {
+  const client = assertClient()
+
+  const { data, error } = await client
+    .from('listings')
+    .select('*')
+    .eq('id', listingId)
+    .maybeSingle()
+
+  if (error) {
+    throw new Error(error.message)
+  }
+
+  if (!data) return null
+
+  const row = data as ListingRow
+  const profileMap = row.owner_id
+    ? await fetchProfilesMap([row.owner_id])
+    : new Map<string, ProfileRow>()
+
+  return mapListingRow(row, profileMap)
+}
+
 export async function insertListing(
   input: NewListingInput,
   ownerId: string,
@@ -295,6 +325,7 @@ export async function insertListing(
     is_active: true,
     contact_phone: input.contactPhone,
     images: input.images,
+    amenities: input.amenities,
   }
 
   const { data, error } = await client
@@ -491,7 +522,106 @@ export async function uploadListingImages(
   return uploadedUrls
 }
 
+/* ───────────── DASHBOARD: MY LISTINGS ───────────── */
+
+export async function fetchMyListings(ownerId: string): Promise<Listing[]> {
+  const client = assertClient()
+
+  const { data, error } = await client
+    .from('listings')
+    .select('*')
+    .eq('owner_id', ownerId)
+    .order('created_at', { ascending: false })
+
+  if (error) {
+    throw new Error(error.message)
+  }
+
+  const rows = (data ?? []) as ListingRow[]
+  const profileMap = await fetchProfilesMap([ownerId])
+  return rows.map((row) => mapListingRow(row, profileMap))
+}
+
+export async function updateListing(
+  listingId: string,
+  ownerId: string,
+  patch: UpdateListingInput,
+): Promise<Listing> {
+  const client = assertClient()
+
+  const { data, error } = await client
+    .from('listings')
+    .update({
+      title: patch.title,
+      description: patch.description,
+      price_rwf: patch.priceRwf,
+      deposit_rwf: patch.depositRwf,
+      billing_period: patch.billingPeriod,
+      furnished: patch.furnished,
+      bills_included: patch.billsIncluded,
+      available_from: patch.availableFrom,
+      contact_phone: patch.contactPhone,
+      is_active: patch.isActive,
+    })
+    .eq('id', listingId)
+    .eq('owner_id', ownerId)
+    .select('*')
+    .single()
+
+  if (error) {
+    throw new Error(error.message)
+  }
+
+  const profileMap = await fetchProfilesMap([ownerId])
+  return mapListingRow(data as ListingRow, profileMap)
+}
+
+export async function toggleListingActive(
+  listingId: string,
+  ownerId: string,
+  nextActive: boolean,
+): Promise<void> {
+  const client = assertClient()
+
+  const { error } = await client
+    .from('listings')
+    .update({ is_active: nextActive })
+    .eq('id', listingId)
+    .eq('owner_id', ownerId)
+
+  if (error) {
+    throw new Error(error.message)
+  }
+}
+
+export async function deleteListing(
+  listingId: string,
+  ownerId: string,
+): Promise<void> {
+  const client = assertClient()
+
+  const { error } = await client
+    .from('listings')
+    .delete()
+    .eq('id', listingId)
+    .eq('owner_id', ownerId)
+
+  if (error) {
+    throw new Error(error.message)
+  }
+}
+
 /* ───────────── MESSAGES ───────────── */
+
+interface MessageRow {
+  id: string
+  listing_id: string
+  sender_id: string | null
+  receiver_id: string | null
+  sender_contact: string
+  body: string
+  created_at: string
+}
 
 export async function insertMessage(input: NewMessageInput): Promise<void> {
   const client = assertClient()
@@ -507,4 +637,92 @@ export async function insertMessage(input: NewMessageInput): Promise<void> {
   if (error) {
     throw new Error(error.message)
   }
+}
+
+export async function fetchInboxConversations(
+  userId: string,
+): Promise<InboxConversation[]> {
+  const client = assertClient()
+
+  const { data, error } = await client
+    .from('messages')
+    .select('*')
+    .or(`receiver_id.eq.${userId},sender_id.eq.${userId}`)
+    .order('created_at', { ascending: true })
+
+  if (error) {
+    throw new Error(error.message)
+  }
+
+  const rows = (data ?? []) as MessageRow[]
+  if (rows.length === 0) return []
+
+  const listingIds = [...new Set(rows.map((row) => row.listing_id).filter(Boolean))]
+  const profileIds = [
+    ...new Set(
+      rows
+        .flatMap((row) => [row.sender_id, row.receiver_id])
+        .filter((id): id is string => Boolean(id) && id !== userId),
+    ),
+  ]
+
+  const [listingsRes, profileMap] = await Promise.all([
+    listingIds.length > 0
+      ? client.from('listings').select('id, title').in('id', listingIds)
+      : Promise.resolve({ data: [], error: null }),
+    fetchProfilesMap(profileIds),
+  ])
+
+  const listingTitleMap = new Map<string, string>()
+  if (!listingsRes.error) {
+    for (const item of (listingsRes.data ?? []) as Array<{ id: string; title: string }>) {
+      listingTitleMap.set(item.id, item.title)
+    }
+  }
+
+  const convMap = new Map<string, InboxConversation>()
+
+  for (const row of rows) {
+    const isSender = row.sender_id === userId
+    const otherUserId = isSender ? row.receiver_id : row.sender_id
+    const key = `${row.listing_id}::${otherUserId ?? row.sender_contact}`
+
+    const otherProfile = otherUserId ? profileMap.get(otherUserId) : undefined
+    const msg: InboxMessage = {
+      id: row.id,
+      listingId: row.listing_id,
+      senderId: row.sender_id,
+      receiverId: row.receiver_id,
+      senderContact: row.sender_contact,
+      body: row.body,
+      createdAt: row.created_at,
+    }
+
+    const existing = convMap.get(key)
+    if (existing) {
+      existing.messages.push(msg)
+      existing.lastMessageAt = msg.createdAt
+      if (!isSender && row.sender_contact) {
+        existing.otherUserContact = row.sender_contact
+      }
+    } else {
+      convMap.set(key, {
+        key,
+        listingId: row.listing_id,
+        listingTitle: listingTitleMap.get(row.listing_id) ?? 'Listing',
+        otherUserId,
+        otherUserName:
+          otherProfile?.full_name?.trim() ||
+          (!isSender ? row.sender_contact : 'Member'),
+        otherUserContact:
+          otherProfile?.phone?.trim() || (!isSender ? row.sender_contact : ''),
+        messages: [msg],
+        lastMessageAt: msg.createdAt,
+      })
+    }
+  }
+
+  return [...convMap.values()].sort((a, b) =>
+    b.lastMessageAt.localeCompare(a.lastMessageAt),
+  )
 }
