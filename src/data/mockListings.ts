@@ -38,6 +38,7 @@ export const RWANDA_LOCATIONS: Record<string, readonly string[]> = {
   'Huye (Butare)': ['Ngoma', 'Tumba', 'Mukura'],
   Muhanga: ['Nyamabuye', 'Town Centre'],
   Rwamagana: ['Kigabiro', 'Town Centre'],
+  Nyagatare: ['Town Centre', 'Mimuri'],
   Rusizi: ['Kamembe', 'Cyangugu'],
 }
 

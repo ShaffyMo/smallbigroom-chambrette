@@ -115,7 +115,25 @@ create policy "Users can view messages they sent or received"
 create policy "Authenticated users can send messages"
   on public.messages for insert with check (auth.uid() = sender_id);
 
--- 5. STORAGE BUCKET (`listing-images`)
+-- 5. REPORTS
+create table if not exists public.reports (
+  id uuid primary key default gen_random_uuid(),
+  listing_id uuid not null references public.listings(id) on delete cascade,
+  reporter_id uuid references public.profiles(id) on delete set null,
+  reason text not null,
+  details text,
+  created_at timestamptz not null default now()
+);
+
+alter table public.reports enable row level security;
+
+create policy "Anyone can submit a listing report"
+  on public.reports for insert with check (true);
+
+create policy "Reporters can view their own reports"
+  on public.reports for select using (auth.uid() = reporter_id);
+
+-- 6. STORAGE BUCKET (`listing-images`)
 -- Ensure bucket `listing-images` exists and is marked Public in Supabase Storage.
 -- Suggested storage policies:
 --   SELECT: public read on bucket_id = 'listing-images'

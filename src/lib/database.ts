@@ -726,3 +726,25 @@ export async function fetchInboxConversations(
     b.lastMessageAt.localeCompare(a.lastMessageAt),
   )
 }
+
+/* ───────────── REPORTS ───────────── */
+
+export async function insertReport(input: {
+  listingId: string
+  reporterId: string | null
+  reason: string
+  details?: string
+}): Promise<void> {
+  const client = assertClient()
+
+  const { error } = await client.from('reports').insert({
+    listing_id: input.listingId,
+    reporter_id: input.reporterId,
+    reason: input.reason,
+    details: input.details?.trim() || null,
+  })
+
+  if (error) {
+    throw new Error(error.message)
+  }
+}

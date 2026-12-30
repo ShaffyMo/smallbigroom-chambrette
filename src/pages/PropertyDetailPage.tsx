@@ -8,6 +8,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Flag,
   Link2,
   Loader2,
   MapPin,
@@ -28,7 +29,7 @@ import {
   getAmenityItem,
   getAmenityLabel,
 } from '../lib/amenities.ts'
-import { fetchListingById, insertMessage } from '../lib/database.ts'
+import { fetchListingById, insertMessage, insertReport } from '../lib/database.ts'
 import {
   COPY,
   translateBillingSuffix,
@@ -66,6 +67,7 @@ export function PropertyDetailPage({
 }: PropertyDetailPageProps) {
   const { id } = useParams<{ id: string }>()
   const t = COPY[lang].detail
+  const r = COPY[lang].report
   const c = COPY[lang].card
 
   const [listing, setListing] = useState<Listing | null>(null)
@@ -81,6 +83,13 @@ export function PropertyDetailPage({
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
   const [sent, setSent] = useState(false)
+
+  const [reportOpen, setReportOpen] = useState(false)
+  const [reportReason, setReportReason] = useState<string>('Scam / Fraud')
+  const [reportDetails, setReportDetails] = useState('')
+  const [reportSubmitting, setReportSubmitting] = useState(false)
+  const [reportError, setReportError] = useState<string | null>(null)
+  const [reportSubmitted, setReportSubmitted] = useState(false)
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' })
@@ -145,6 +154,15 @@ export function PropertyDetailPage({
   }, [lightboxOpen, listing])
 
   useEffect(() => {
+    if (!reportOpen) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setReportOpen(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [reportOpen])
+
+  useEffect(() => {
     if (!copiedLink) return
     const timer = window.setTimeout(() => setCopiedLink(false), 2400)
     return () => window.clearTimeout(timer)
@@ -190,6 +208,30 @@ export function PropertyDetailPage({
       )
     } finally {
       setSending(false)
+    }
+  }
+
+  const handleSubmitReport = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!listing) return
+
+    setReportSubmitting(true)
+    setReportError(null)
+    try {
+      await insertReport({
+        listingId: listing.id,
+        reporterId: currentUserId,
+        reason: reportReason,
+        details: reportDetails,
+      })
+      setReportSubmitted(true)
+      onToast(r.doneTitle)
+    } catch (err) {
+      setReportError(
+        err instanceof Error ? err.message : 'Unable to submit report.',
+      )
+    } finally {
+      setReportSubmitting(false)
     }
   }
 
@@ -712,9 +754,171 @@ export function PropertyDetailPage({
                 </div>
               </div>
             </div>
+
+            {/* Subtle Report / Flag Listing trigger */}
+            <div className="mt-4 flex justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  setReportError(null)
+                  setReportSubmitted(false)
+                  setReportOpen(true)
+                }}
+                className="inline-flex items-center gap-1.5 px-2 py-1.5 font-mono text-[11px] font-medium uppercase tracking-wider text-ink-subtle transition-colors hover:text-gorilla"
+              >
+                <Flag className="h-3.5 w-3.5" />
+                {r.button}
+              </button>
+            </div>
           </aside>
         </div>
       </div>
+
+      {/* Report Listing Modal */}
+      {reportOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4 backdrop-blur-[2px]"
+          onClick={() => setReportOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="report-modal-title"
+        >
+          <div
+            className="animate-modal-in w-full max-w-md border-2 border-ink bg-canvas shadow-[8px_8px_0px_#0a0a0a]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-rule-strong bg-gorilla-plum px-5 py-3.5 text-white">
+              <div className="flex items-center gap-2">
+                <Flag className="h-4 w-4 text-gorilla-lavender" />
+                <h2
+                  id="report-modal-title"
+                  className="font-display text-base font-bold tracking-tight"
+                >
+                  {r.title}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReportOpen(false)}
+                aria-label={r.close}
+                className="flex h-7 w-7 items-center justify-center border border-white/60 text-white hover:bg-white hover:text-gorilla-plum"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="p-5">
+              {reportSubmitted ? (
+                <div className="space-y-4 text-center">
+                  <span className="mx-auto flex h-11 w-11 items-center justify-center border border-ink bg-gorilla text-white">
+                    <Check className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <h3 className="font-display text-lg font-bold text-ink">
+                      {r.doneTitle}
+                    </h3>
+                    <p className="mt-1 text-sm text-ink-muted">{r.doneBody}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setReportOpen(false)}
+                    className="h-10 w-full border border-ink bg-ink text-xs font-bold uppercase tracking-wider text-white hover:bg-gorilla"
+                  >
+                    {r.close}
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleSubmitReport} className="space-y-4">
+                  <p className="text-xs leading-relaxed text-ink-muted">
+                    {r.subtitle}
+                  </p>
+
+                  {reportError && (
+                    <div className="flex items-start gap-2 border border-ink bg-surface px-3 py-2 text-xs text-ink">
+                      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gorilla" />
+                      <span>{reportError}</span>
+                    </div>
+                  )}
+
+                  <fieldset className="space-y-1.5">
+                    <legend className="mb-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                      {r.reasonLabel} *
+                    </legend>
+                    {r.reasons.map((option) => {
+                      const active = reportReason === option.key
+                      return (
+                        <label
+                          key={option.key}
+                          className={`flex cursor-pointer items-center gap-2.5 border px-3 py-2.5 text-xs font-semibold transition-colors ${
+                            active
+                              ? 'border-gorilla bg-gorilla text-white'
+                              : 'border-rule-strong bg-canvas text-ink hover:border-gorilla hover:bg-gorilla-tint'
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="report-reason"
+                            value={option.key}
+                            checked={active}
+                            onChange={() => setReportReason(option.key)}
+                            className="sr-only"
+                          />
+                          <span
+                            className={`h-2.5 w-2.5 shrink-0 border ${
+                              active
+                                ? 'border-white bg-white'
+                                : 'border-ink bg-transparent'
+                            }`}
+                          />
+                          <span>{option.label}</span>
+                        </label>
+                      )
+                    })}
+                  </fieldset>
+
+                  <div>
+                    <label
+                      htmlFor="report-details"
+                      className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted"
+                    >
+                      {r.detailsLabel}
+                    </label>
+                    <textarea
+                      id="report-details"
+                      rows={3}
+                      value={reportDetails}
+                      onChange={(e) => setReportDetails(e.target.value)}
+                      placeholder={r.detailsPh}
+                      className="w-full resize-none border border-rule-strong bg-canvas p-3 text-xs text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-2 focus:ring-gorilla"
+                    />
+                  </div>
+
+                  <div className="flex justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      disabled={reportSubmitting}
+                      onClick={() => setReportOpen(false)}
+                      className="h-10 border border-rule-strong bg-canvas px-4 text-xs font-semibold uppercase tracking-wider text-ink hover:bg-surface disabled:opacity-60"
+                    >
+                      {r.cancel}
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={reportSubmitting}
+                      className="inline-flex h-10 items-center gap-2 border border-gorilla bg-gorilla px-5 text-xs font-bold uppercase tracking-wider text-white hover:bg-gorilla-hover disabled:opacity-60"
+                    >
+                      {reportSubmitting && (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      )}
+                      {r.submit}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Fullscreen Lightbox */}
       {lightboxOpen && hasPhotos && currentImage && (

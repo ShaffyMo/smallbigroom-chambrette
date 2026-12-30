@@ -11,12 +11,14 @@ import {
   RotateCcw,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Navigate, Route, Routes, useNavigate } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { AccountDrawer } from './components/AccountDrawer.tsx'
 import { AuthModal } from './components/AuthModal.tsx'
 import { FilterBar } from './components/FilterBar.tsx'
+import { Footer } from './components/Footer.tsx'
 import { HowItWorksModal } from './components/HowItWorksModal.tsx'
 import { ListingCard } from './components/ListingCard.tsx'
+import { MobileBottomBar } from './components/MobileBottomBar.tsx'
 import { Navbar } from './components/Navbar.tsx'
 import { PostListingModal } from './components/PostListingModal.tsx'
 import { PropertyDetailPage } from './pages/PropertyDetailPage.tsx'
@@ -63,6 +65,7 @@ const INITIAL_FILTERS: FilterState = {
 
 export default function App() {
   const navigate = useNavigate()
+  const location = useLocation()
   const [lang, setLang] = useState<Language>(() => loadSavedLanguage())
   const t = COPY[lang]
 
@@ -337,7 +340,7 @@ export default function App() {
   const showSavedSignedOut = filters.savedOnly && !user
 
   return (
-    <div className="flex min-h-screen flex-col bg-canvas text-ink">
+    <div className="flex min-h-screen flex-col bg-canvas pb-20 text-ink md:pb-0">
       <Navbar
         lang={lang}
         onChangeLang={setLang}
@@ -695,57 +698,24 @@ export default function App() {
         </Routes>
       </main>
 
-      <footer className="border-t border-rule-strong bg-surface/60">
-        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 px-4 py-8 text-xs text-ink-muted sm:flex-row sm:items-center sm:px-6 lg:px-8">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <span className="font-display text-sm font-bold text-ink">
-              smallbigroom-chambrette.com
-            </span>
-            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-gorilla">
-              <span className="h-1.5 w-1.5 bg-gorilla" aria-hidden="true" />
-              by Purple Gorilla
-            </span>
-            <span className="font-mono text-[11px] uppercase tracking-wider">
-              {t.footer.rwanda} ·{' '}
-              {isSupabaseConfigured
-                ? t.footer.supabaseLive
-                : t.footer.configNeeded}
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-5 font-mono text-[11px] uppercase tracking-wider">
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('available')
-                navigate('/')
-                window.scrollTo({ top: 0, behavior: 'smooth' })
-              }}
-              className="hover:text-ink"
-            >
-              {t.footer.properties} ({counts.available})
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('wanted')
-                navigate('/')
-                window.scrollTo({ top: 0, behavior: 'smooth' })
-              }}
-              className="hover:text-ink"
-            >
-              {t.footer.seekers} ({counts.wanted})
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsInfoModalOpen(true)}
-              className="hover:text-ink"
-            >
-              {t.footer.supabaseSetup}
-            </button>
-          </div>
-        </div>
-      </footer>
+      <Footer
+        lang={lang}
+        onChangeLang={setLang}
+        onNavigateFilter={(kind, patch) => {
+          setActiveTab(kind)
+          setFilters({ ...INITIAL_FILTERS, ...patch })
+          navigate('/')
+          window.scrollTo({ top: 0, behavior: 'smooth' })
+        }}
+        onOpenPostModal={handleOpenPostModal}
+        onOpenInfoModal={() => setIsInfoModalOpen(true)}
+        onOpenSaved={() => {
+          handleFilterChange({ savedOnly: true })
+          navigate('/')
+          window.scrollTo({ top: 0, behavior: 'smooth' })
+        }}
+        onResetHome={handleResetHome}
+      />
 
       <PostListingModal
         key={`${isPostModalOpen ? 'open' : 'closed'}-${activeTab}-${user?.id ?? 'anon'}`}
@@ -790,11 +760,37 @@ export default function App() {
         onClose={() => setIsInfoModalOpen(false)}
       />
 
+      <MobileBottomBar
+        lang={lang}
+        isHome={location.pathname === '/'}
+        savedOnly={filters.savedOnly}
+        savedCount={effectiveSavedIds.length}
+        isSignedIn={Boolean(user)}
+        onBrowse={() => {
+          handleFilterChange({ savedOnly: false })
+          navigate('/')
+          window.scrollTo({ top: 0, behavior: 'smooth' })
+        }}
+        onSaved={() => {
+          handleFilterChange({ savedOnly: true })
+          navigate('/')
+          window.scrollTo({ top: 0, behavior: 'smooth' })
+        }}
+        onPost={handleOpenPostModal}
+        onAccount={() => {
+          if (user) {
+            setIsAccountDrawerOpen(true)
+          } else {
+            openAuthModal(null)
+          }
+        }}
+      />
+
       {toast && (
         <div
           role="status"
           aria-live="polite"
-          className="animate-toast-in fixed bottom-5 right-5 z-50 flex items-center gap-2 border-2 border-ink bg-ink px-4 py-3 text-xs font-semibold uppercase tracking-wider text-white shadow-[4px_4px_0px_#5b21b6]"
+          className="animate-toast-in fixed bottom-20 right-4 z-50 flex items-center gap-2 border-2 border-ink bg-ink px-4 py-3 text-xs font-semibold uppercase tracking-wider text-white shadow-[4px_4px_0px_#5b21b6] md:bottom-5 md:right-5"
         >
           <Check className="h-3.5 w-3.5 text-[#c4b5fd]" />
           <span>{toast}</span>
