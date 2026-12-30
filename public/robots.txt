@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://smallbigroom-chambrette.com/sitemap.xml
