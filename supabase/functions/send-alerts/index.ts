@@ -47,7 +47,7 @@ function mapListingRow(row, profileMap) {
 		furnished: Boolean(row.furnished),
 		availableFrom: row.available_from,
 		isActive: row.is_active ?? true,
-		contactPhone: row.contact_phone ?? ownerProfile?.phone_whatsapp ?? "",
+		contactPhone: row.contact_phone ?? "",
 		images: Array.isArray(row.images) ? row.images.filter(Boolean) : [],
 		amenities: Array.isArray(row.amenities) ? row.amenities.filter(Boolean) : [],
 		createdAt: row.created_at ?? (/* @__PURE__ */ new Date()).toISOString(),

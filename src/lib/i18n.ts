@@ -110,7 +110,7 @@ export const COPY = {
         'Houses',
       ],
       subtitle:
-        'Direct access to rooms, apartments, houses, guesthouses, and commercial spaces across Kigali, Musanze, Rubavu, Huye, and beyond. No broker noise.',
+        'Direct access to rooms, shared homes, apartments, flats and houses across Kigali, Musanze, Rubavu, Huye, and beyond. No broker noise.',
       browseDirectory: 'Browse directory',
       tabAvailable: 'Properties Available',
       tabWanted: 'Looking for a Place',
@@ -454,7 +454,7 @@ export const COPY = {
       title: 'How smallbigroom-chambrette works',
       step1Title: '01 / Switch modes',
       step1Body:
-        'Toggle between Properties Available (rooms, studios, apartments, houses, lodges, offices) and Looking for a Place (seeker profiles).',
+        'Toggle between Properties Available (rooms, shared homes, apartments, flats, houses) and Looking for a Place (seeker profiles).',
       step2Title: '02 / Filter across Rwanda',
       step2Body:
         'Narrow by Rwandan district, property type, monthly or nightly RWF budget, furnished status, and bills-included terms.',
@@ -553,7 +553,7 @@ export const COPY = {
         'Maisons',
       ],
       subtitle:
-        'Accès direct aux chambres, appartements, maisons, auberges et espaces commerciaux à Kigali, Musanze, Rubavu, Huye et au-delà. Sans intermédiaires.',
+        'Accès direct aux chambres, colocations, appartements et maisons à Kigali, Musanze, Rubavu, Huye et au-delà. Sans intermédiaires.',
       browseDirectory: 'Explorer l’annuaire',
       tabAvailable: 'Propriétés Disponibles',
       tabWanted: 'Recherche de Logement',
@@ -916,7 +916,7 @@ export const COPY = {
       title: 'Comment fonctionne smallbigroom-chambrette',
       step1Title: '01 / Basculez entre deux vues',
       step1Body:
-        'Alternez entre Propriétés Disponibles (chambres, studios, appartements, maisons, auberges, bureaux) et Recherche de Logement.',
+        'Alternez entre Propriétés Disponibles (chambres, colocations, appartements, logements, maisons) et Recherche de Logement.',
       step2Title: '02 / Filtrez partout au Rwanda',
       step2Body:
         'Affinez par district, type de bien, budget mensuel ou à la nuit en RWF, meublé et charges incluses.',

@@ -106,7 +106,6 @@ export function householdToRow(h: HouseholdDetails) {
 export interface ProfileRow {
   id: string
   full_name?: string | null
-  phone_whatsapp?: string | null
   occupation?: string | null
   avatar_url?: string | null
   bio?: string | null
@@ -146,7 +145,7 @@ export function mapListingRow(
     furnished: Boolean(row.furnished),
     availableFrom: row.available_from,
     isActive: row.is_active ?? true,
-    contactPhone: row.contact_phone ?? ownerProfile?.phone_whatsapp ?? '',
+    contactPhone: row.contact_phone ?? '',
     images: Array.isArray(row.images) ? row.images.filter(Boolean) : [],
     amenities: Array.isArray(row.amenities) ? row.amenities.filter(Boolean) : [],
     createdAt: row.created_at ?? new Date().toISOString(),

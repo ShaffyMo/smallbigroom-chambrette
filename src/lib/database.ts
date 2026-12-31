@@ -26,11 +26,15 @@ import { supabase, supabaseConfigError } from './supabase.ts'
 /** PostgREST's code for writing to a column the table does not have. */
 const UNKNOWN_COLUMN = 'PGRST204'
 
-function mapProfileRow(row: ProfileRow): UserProfile {
+/** What everyone may read. The phone number is private to the member. */
+const PUBLIC_PROFILE_COLUMNS =
+  'id, full_name, occupation, avatar_url, bio, is_verified, created_at'
+
+function mapProfileRow(row: ProfileRow, phone: string): UserProfile {
   return {
     id: row.id,
     fullName: row.full_name ?? '',
-    phone: row.phone_whatsapp ?? '',
+    phone,
     occupation: row.occupation ?? undefined,
     avatarUrl: row.avatar_url ?? undefined,
     bio: row.bio ?? undefined,
@@ -62,7 +66,7 @@ async function fetchProfilesMap(
 
   const { data, error } = await supabase
     .from('profiles')
-    .select('*')
+    .select(PUBLIC_PROFILE_COLUMNS)
     .in('id', uniqueIds)
 
   if (error) {
@@ -303,12 +307,26 @@ export async function insertListing(
 
 /* ───────────── PROFILES ───────────── */
 
+async function fetchOwnPhone(userId: string): Promise<string> {
+  const client = assertClient()
+  const own = await client.rpc('sbr_my_phone')
+  if (!own.error) return own.data ?? ''
+
+  // Before 20261231_private_phone_numbers.sql is run, the column is readable
+  const { data } = await client
+    .from('profiles')
+    .select('phone_whatsapp')
+    .eq('id', userId)
+    .maybeSingle()
+  return data?.phone_whatsapp ?? ''
+}
+
 export async function fetchProfile(userId: string): Promise<UserProfile | null> {
   const client = assertClient()
 
   const { data, error } = await client
     .from('profiles')
-    .select('*')
+    .select(PUBLIC_PROFILE_COLUMNS)
     .eq('id', userId)
     .maybeSingle()
 
@@ -317,7 +335,9 @@ export async function fetchProfile(userId: string): Promise<UserProfile | null> 
     return null
   }
 
-  return data ? mapProfileRow(data as ProfileRow) : null
+  return data
+    ? mapProfileRow(data as ProfileRow, await fetchOwnPhone(userId))
+    : null
 }
 
 interface ProfileInput {
@@ -333,29 +353,36 @@ interface ProfileInput {
 export async function saveProfile(profile: ProfileInput): Promise<UserProfile> {
   const client = assertClient()
 
-  const { data, error } = await client
+  const fields = {
+    full_name: profile.fullName,
+    phone_whatsapp: profile.phone,
+    ...(profile.occupation !== undefined && {
+      occupation: profile.occupation || null,
+    }),
+    ...(profile.bio !== undefined && { bio: profile.bio || null }),
+    ...(profile.avatarUrl !== undefined && { avatar_url: profile.avatarUrl }),
+  }
+
+  // Not an upsert: Postgres refuses one that writes the private phone column
+  let { data, error } = await client
     .from('profiles')
-    .upsert(
-      {
-        id: profile.id,
-        full_name: profile.fullName,
-        phone_whatsapp: profile.phone,
-        ...(profile.occupation !== undefined && {
-          occupation: profile.occupation || null,
-        }),
-        ...(profile.bio !== undefined && { bio: profile.bio || null }),
-        ...(profile.avatarUrl !== undefined && { avatar_url: profile.avatarUrl }),
-      },
-      { onConflict: 'id' },
-    )
-    .select('*')
-    .single()
+    .update(fields)
+    .eq('id', profile.id)
+    .select(PUBLIC_PROFILE_COLUMNS)
+    .maybeSingle()
+  if (!error && !data) {
+    ;({ data, error } = await client
+      .from('profiles')
+      .insert({ id: profile.id, ...fields })
+      .select(PUBLIC_PROFILE_COLUMNS)
+      .single())
+  }
 
   if (error) {
     throw new Error(error.message)
   }
 
-  return mapProfileRow(data as ProfileRow)
+  return mapProfileRow(data as ProfileRow, profile.phone)
 }
 
 /** Saves a profile alongside another action, which must not fail because of it. */
@@ -794,8 +821,7 @@ export async function fetchInboxConversations(
         otherUserName:
           otherProfile?.full_name?.trim() ||
           (!isSender && senderContact ? senderContact : 'Member'),
-        otherUserContact:
-          otherProfile?.phone_whatsapp?.trim() || (!isSender ? senderContact : ''),
+        otherUserContact: !isSender ? senderContact : '',
         otherUserAvatar: otherProfile?.avatar_url ?? undefined,
         unreadCount: unread,
         messages: [msg],
