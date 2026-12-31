@@ -1,6 +1,5 @@
 import { MAX_PRICE_LIMIT } from '../data/mockListings.ts'
 import type {
-  BillingPeriod,
   FilterState,
   InboxConversation,
   InboxMessage,
@@ -8,120 +7,34 @@ import type {
   ListingKind,
   NewListingInput,
   NewMessageInput,
-  PropertyType,
-  StayDuration,
+  NotificationSettings,
+  SavedSearch,
   UpdateListingInput,
   UserProfile,
 } from '../types/listing.ts'
+import type { Language } from './i18n.ts'
+import {
+  householdToRow,
+  mapListingRow,
+  propertyTypeNames,
+  type ListingRow,
+  type ProfileRow,
+} from './listingRow.ts'
+import { matchesHousehold, parseAdReference } from './search.ts'
 import { supabase, supabaseConfigError } from './supabase.ts'
 
-interface ListingRow {
-  id: string
-  owner_id: string | null
-  listing_kind: ListingKind
-  property_type: PropertyType
-  title: string
-  description: string
-  city: string
-  neighborhood: string
-  price_rwf: number
-  billing_period: BillingPeriod | null
-  deposit_rwf: number | null
-  bills_included: boolean
-  furnished: boolean
-  available_from: string
-  is_active: boolean | null
-  contact_phone: string
-  images: string[] | null
-  amenities?: string[] | null
-  created_at?: string | null
-
-  /* Optional columns if present on the table */
-  contact_name?: string | null
-  verified?: boolean | null
-  duration?: StayDuration | null
-  tags?: string[] | null
-  bedrooms?: number | null
-  bathrooms?: number | null
-  area_sqm?: number | null
-  current_flatmates?: number | null
-  age?: number | null
-  occupation?: string | null
-  move_in_flexibility?: string | null
-}
-
-interface ProfileRow {
-  id: string
-  full_name?: string | null
-  phone?: string | null
-  occupation?: string | null
-  avatar_url?: string | null
-  verified?: boolean | null
-  created_at?: string | null
-}
-
-function deriveDuration(billingPeriod: BillingPeriod): StayDuration {
-  return billingPeriod === 'night' ? 'Short-stay / Nightly' : 'Monthly'
-}
-
-function mapListingRow(
-  row: ListingRow,
-  profileMap: Map<string, ProfileRow>,
-): Listing {
-  const billingPeriod: BillingPeriod = row.billing_period ?? 'month'
-  const ownerProfile = row.owner_id ? profileMap.get(row.owner_id) : undefined
-  const fallbackContact =
-    row.listing_kind === 'available' ? 'Property owner' : 'Room seeker'
-
-  return {
-    id: row.id,
-    ownerId: row.owner_id ?? null,
-    listingKind: row.listing_kind,
-    propertyType: row.property_type,
-    title: row.title,
-    description: row.description,
-    city: row.city,
-    neighborhood: row.neighborhood,
-    priceRwf: Number(row.price_rwf),
-    billingPeriod,
-    depositRwf:
-      row.deposit_rwf !== null && row.deposit_rwf !== undefined
-        ? Number(row.deposit_rwf)
-        : null,
-    billsIncluded: Boolean(row.bills_included),
-    furnished: Boolean(row.furnished),
-    availableFrom: row.available_from,
-    isActive: row.is_active ?? true,
-    contactPhone: row.contact_phone ?? ownerProfile?.phone ?? '',
-    images: Array.isArray(row.images) ? row.images.filter(Boolean) : [],
-    amenities: Array.isArray(row.amenities) ? row.amenities.filter(Boolean) : [],
-    createdAt: row.created_at ?? new Date().toISOString(),
-
-    contactName:
-      row.contact_name?.trim() ||
-      ownerProfile?.full_name?.trim() ||
-      fallbackContact,
-    verified: Boolean(row.verified ?? ownerProfile?.verified),
-    duration: row.duration ?? deriveDuration(billingPeriod),
-    tags: Array.isArray(row.tags) ? row.tags : [],
-    bedrooms: row.bedrooms ?? undefined,
-    bathrooms: row.bathrooms ?? undefined,
-    areaSqm: row.area_sqm ?? undefined,
-    currentFlatmates: row.current_flatmates ?? undefined,
-    age: row.age ?? undefined,
-    occupation: row.occupation ?? ownerProfile?.occupation ?? undefined,
-    moveInFlexibility: row.move_in_flexibility ?? undefined,
-  }
-}
+/** PostgREST's code for writing to a column the table does not have. */
+const UNKNOWN_COLUMN = 'PGRST204'
 
 function mapProfileRow(row: ProfileRow): UserProfile {
   return {
     id: row.id,
     fullName: row.full_name ?? '',
-    phone: row.phone ?? '',
+    phone: row.phone_whatsapp ?? '',
     occupation: row.occupation ?? undefined,
     avatarUrl: row.avatar_url ?? undefined,
-    verified: Boolean(row.verified),
+    bio: row.bio ?? undefined,
+    verified: Boolean(row.is_verified),
     createdAt: row.created_at ?? undefined,
   }
 }
@@ -149,7 +62,7 @@ async function fetchProfilesMap(
 
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, full_name, phone, occupation, verified')
+    .select('*')
     .in('id', uniqueIds)
 
   if (error) {
@@ -191,7 +104,11 @@ export async function fetchListings(
   }
 
   if (filters.propertyType !== 'All') {
-    query = query.eq('property_type', filters.propertyType)
+    query = query.in('property_type', propertyTypeNames(filters.propertyType))
+  }
+
+  if (filters.minPrice > 0) {
+    query = query.gte('price_rwf', filters.minPrice)
   }
 
   if (filters.maxPrice < MAX_PRICE_LIMIT) {
@@ -206,8 +123,9 @@ export async function fetchListings(
     query = query.eq('bills_included', true)
   }
 
+  const reference = parseAdReference(filters.searchQuery)
   const term = sanitizePostgrestSearch(filters.searchQuery)
-  if (term) {
+  if (term && reference === null) {
     const pattern = `%${term}%`
     query = query.or(
       `title.ilike.${pattern},neighborhood.ilike.${pattern},city.ilike.${pattern},description.ilike.${pattern}`,
@@ -242,7 +160,31 @@ export async function fetchListings(
     .filter((id): id is string => Boolean(id))
   const profileMap = await fetchProfilesMap(ownerIds)
 
-  return rows.map((row) => mapListingRow(row, profileMap))
+  return rows
+    .map((row) => mapListingRow(row, profileMap))
+    .filter(
+      (listing) =>
+        matchesHousehold(listing, filters) &&
+        (reference === null || listing.refNo === reference),
+    )
+}
+
+/** Finds an active ad by its public number. */
+export async function fetchListingIdByReference(
+  reference: number,
+): Promise<string | null> {
+  const client = assertClient()
+  const { data, error } = await client
+    .from('listings')
+    .select('id')
+    .eq('ref_no', reference)
+    .eq('is_active', true)
+    .maybeSingle()
+
+  if (error) {
+    throw new Error(error.message)
+  }
+  return data ? String(data.id) : null
 }
 
 export async function fetchListingCounts(): Promise<{
@@ -305,7 +247,7 @@ export async function fetchListingById(
 export async function insertListing(
   input: NewListingInput,
   ownerId: string,
-): Promise<Listing> {
+): Promise<{ listing: Listing; detailsSaved: boolean }> {
   const client = assertClient()
 
   const payload = {
@@ -328,11 +270,19 @@ export async function insertListing(
     amenities: input.amenities,
   }
 
-  const { data, error } = await client
-    .from('listings')
-    .insert(payload)
-    .select('*')
-    .single()
+  const insert = (row: object) =>
+    client.from('listings').insert(row).select('*').single()
+
+  let detailsSaved = true
+  let { data, error } = await insert({
+    ...payload,
+    ...householdToRow(input.household),
+  })
+  if (error?.code === UNKNOWN_COLUMN) {
+    // The database update has not been run: publish without the new details
+    detailsSaved = false
+    ;({ data, error } = await insert(payload))
+  }
 
   if (error) {
     throw new Error(error.message)
@@ -348,7 +298,7 @@ export async function insertListing(
   }
 
   const profileMap = await fetchProfilesMap([ownerId])
-  return mapListingRow(data as ListingRow, profileMap)
+  return { listing: mapListingRow(data as ListingRow, profileMap), detailsSaved }
 }
 
 /* ───────────── PROFILES ───────────── */
@@ -370,12 +320,17 @@ export async function fetchProfile(userId: string): Promise<UserProfile | null> 
   return data ? mapProfileRow(data as ProfileRow) : null
 }
 
-export async function upsertProfile(profile: {
+interface ProfileInput {
   id: string
   fullName: string
   phone: string
   occupation?: string
-}): Promise<UserProfile | null> {
+  bio?: string
+  avatarUrl?: string | null
+}
+
+/** Saves a member's profile. Fields left out keep their current value. */
+export async function saveProfile(profile: ProfileInput): Promise<UserProfile> {
   const client = assertClient()
 
   const { data, error } = await client
@@ -384,8 +339,12 @@ export async function upsertProfile(profile: {
       {
         id: profile.id,
         full_name: profile.fullName,
-        phone: profile.phone,
-        occupation: profile.occupation ?? null,
+        phone_whatsapp: profile.phone,
+        ...(profile.occupation !== undefined && {
+          occupation: profile.occupation || null,
+        }),
+        ...(profile.bio !== undefined && { bio: profile.bio || null }),
+        ...(profile.avatarUrl !== undefined && { avatar_url: profile.avatarUrl }),
       },
       { onConflict: 'id' },
     )
@@ -393,11 +352,45 @@ export async function upsertProfile(profile: {
     .single()
 
   if (error) {
-    console.warn('[Supabase] Unable to save profile:', error.message)
-    return null
+    throw new Error(error.message)
   }
 
   return mapProfileRow(data as ProfileRow)
+}
+
+/** Saves a profile alongside another action, which must not fail because of it. */
+export async function upsertProfile(
+  profile: ProfileInput,
+): Promise<UserProfile | null> {
+  try {
+    return await saveProfile(profile)
+  } catch (err) {
+    console.warn('[Supabase] Unable to save profile:', err)
+    return null
+  }
+}
+
+/** For accounts whose profile was never created. Never overwrites one. */
+export async function createMissingProfile(
+  userId: string,
+  metadata: Record<string, unknown>,
+): Promise<UserProfile | null> {
+  const client = assertClient()
+  const text = (value: unknown) => (typeof value === 'string' ? value : '')
+
+  const { error } = await client.from('profiles').upsert(
+    {
+      id: userId,
+      full_name: text(metadata.full_name),
+      phone_whatsapp: text(metadata.phone),
+    },
+    { onConflict: 'id', ignoreDuplicates: true },
+  )
+  if (error) {
+    console.warn('[Supabase] Unable to create profile:', error.message)
+    return null
+  }
+  return fetchProfile(userId)
 }
 
 /* ───────────── SAVED LISTINGS ───────────── */
@@ -444,6 +437,71 @@ export async function unsaveListing(
     .delete()
     .eq('user_id', userId)
     .eq('listing_id', listingId)
+
+  if (error) {
+    throw new Error(error.message)
+  }
+}
+
+/* ───────────── SAVED SEARCHES ───────────── */
+
+interface SavedSearchRow {
+  id: string
+  label: string
+  query: string
+  last_viewed_at: string
+}
+
+export async function fetchSavedSearches(userId: string): Promise<SavedSearch[]> {
+  const client = assertClient()
+  const { data, error } = await client
+    .from('saved_searches')
+    .select('id, label, query, last_viewed_at')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+
+  if (error) {
+    throw new Error(error.message)
+  }
+  return ((data ?? []) as SavedSearchRow[]).map((row) => ({
+    id: row.id,
+    label: row.label,
+    query: row.query,
+    lastViewedAt: row.last_viewed_at,
+  }))
+}
+
+export async function insertSavedSearch(
+  userId: string,
+  label: string,
+  query: string,
+): Promise<void> {
+  const client = assertClient()
+  const { error } = await client
+    .from('saved_searches')
+    .insert({ user_id: userId, label, query })
+
+  // Already saved is fine
+  if (error && error.code !== '23505') {
+    throw new Error(error.message)
+  }
+}
+
+export async function markSavedSearchViewed(id: string): Promise<void> {
+  const client = assertClient()
+  const { error } = await client
+    .from('saved_searches')
+    .update({ last_viewed_at: new Date().toISOString() })
+    .eq('id', id)
+
+  if (error) {
+    throw new Error(error.message)
+  }
+}
+
+export async function deleteSavedSearch(id: string): Promise<void> {
+  const client = assertClient()
+  const { error } = await client.from('saved_searches').delete().eq('id', id)
 
   if (error) {
     throw new Error(error.message)
@@ -546,34 +604,46 @@ export async function updateListing(
   listingId: string,
   ownerId: string,
   patch: UpdateListingInput,
-): Promise<Listing> {
+): Promise<{ listing: Listing; detailsSaved: boolean }> {
   const client = assertClient()
 
-  const { data, error } = await client
-    .from('listings')
-    .update({
-      title: patch.title,
-      description: patch.description,
-      price_rwf: patch.priceRwf,
-      deposit_rwf: patch.depositRwf,
-      billing_period: patch.billingPeriod,
-      furnished: patch.furnished,
-      bills_included: patch.billsIncluded,
-      available_from: patch.availableFrom,
-      contact_phone: patch.contactPhone,
-      is_active: patch.isActive,
-    })
-    .eq('id', listingId)
-    .eq('owner_id', ownerId)
-    .select('*')
-    .single()
+  const payload = {
+    title: patch.title,
+    description: patch.description,
+    price_rwf: patch.priceRwf,
+    deposit_rwf: patch.depositRwf,
+    billing_period: patch.billingPeriod,
+    furnished: patch.furnished,
+    bills_included: patch.billsIncluded,
+    available_from: patch.availableFrom,
+    contact_phone: patch.contactPhone,
+    is_active: patch.isActive,
+  }
+  const update = (row: object) =>
+    client
+      .from('listings')
+      .update(row)
+      .eq('id', listingId)
+      .eq('owner_id', ownerId)
+      .select('*')
+      .single()
+
+  let detailsSaved = true
+  let { data, error } = await update({
+    ...payload,
+    ...householdToRow(patch.household),
+  })
+  if (error?.code === UNKNOWN_COLUMN) {
+    detailsSaved = false
+    ;({ data, error } = await update(payload))
+  }
 
   if (error) {
     throw new Error(error.message)
   }
 
   const profileMap = await fetchProfilesMap([ownerId])
-  return mapListingRow(data as ListingRow, profileMap)
+  return { listing: mapListingRow(data as ListingRow, profileMap), detailsSaved }
 }
 
 export async function toggleListingActive(
@@ -618,21 +688,27 @@ interface MessageRow {
   listing_id: string
   sender_id: string | null
   receiver_id: string | null
-  sender_contact: string
+  sender_contact?: string | null
   body: string
   created_at: string
+  is_read?: boolean | null
 }
 
 export async function insertMessage(input: NewMessageInput): Promise<void> {
   const client = assertClient()
 
-  const { error } = await client.from('messages').insert({
+  const payload = {
     listing_id: input.listingId,
     sender_id: input.senderId,
     receiver_id: input.receiverId,
-    sender_contact: input.senderContact,
     body: input.body,
-  })
+  }
+  let { error } = await client
+    .from('messages')
+    .insert({ ...payload, sender_contact: input.senderContact })
+  if (error?.code === UNKNOWN_COLUMN) {
+    ;({ error } = await client.from('messages').insert(payload))
+  }
 
   if (error) {
     throw new Error(error.message)
@@ -685,7 +761,8 @@ export async function fetchInboxConversations(
   for (const row of rows) {
     const isSender = row.sender_id === userId
     const otherUserId = isSender ? row.receiver_id : row.sender_id
-    const key = `${row.listing_id}::${otherUserId ?? row.sender_contact}`
+    const senderContact = row.sender_contact ?? ''
+    const key = `${row.listing_id}::${otherUserId ?? senderContact}`
 
     const otherProfile = otherUserId ? profileMap.get(otherUserId) : undefined
     const msg: InboxMessage = {
@@ -693,17 +770,20 @@ export async function fetchInboxConversations(
       listingId: row.listing_id,
       senderId: row.sender_id,
       receiverId: row.receiver_id,
-      senderContact: row.sender_contact,
+      senderContact,
       body: row.body,
       createdAt: row.created_at,
+      isRead: Boolean(row.is_read),
     }
+    const unread = !isSender && !msg.isRead ? 1 : 0
 
     const existing = convMap.get(key)
     if (existing) {
       existing.messages.push(msg)
       existing.lastMessageAt = msg.createdAt
-      if (!isSender && row.sender_contact) {
-        existing.otherUserContact = row.sender_contact
+      existing.unreadCount += unread
+      if (!isSender && senderContact) {
+        existing.otherUserContact = senderContact
       }
     } else {
       convMap.set(key, {
@@ -713,9 +793,11 @@ export async function fetchInboxConversations(
         otherUserId,
         otherUserName:
           otherProfile?.full_name?.trim() ||
-          (!isSender ? row.sender_contact : 'Member'),
+          (!isSender && senderContact ? senderContact : 'Member'),
         otherUserContact:
-          otherProfile?.phone?.trim() || (!isSender ? row.sender_contact : ''),
+          otherProfile?.phone_whatsapp?.trim() || (!isSender ? senderContact : ''),
+        otherUserAvatar: otherProfile?.avatar_url ?? undefined,
+        unreadCount: unread,
         messages: [msg],
         lastMessageAt: msg.createdAt,
       })
@@ -725,6 +807,71 @@ export async function fetchInboxConversations(
   return [...convMap.values()].sort((a, b) =>
     b.lastMessageAt.localeCompare(a.lastMessageAt),
   )
+}
+
+export async function fetchUnreadCount(userId: string): Promise<number> {
+  const client = assertClient()
+  const { count, error } = await client
+    .from('messages')
+    .select('id', { count: 'exact', head: true })
+    .eq('receiver_id', userId)
+    .eq('is_read', false)
+
+  if (error) {
+    throw new Error(error.message)
+  }
+  return count ?? 0
+}
+
+export async function markMessagesRead(messageIds: string[]): Promise<void> {
+  const client = assertClient()
+  const { error } = await client
+    .from('messages')
+    .update({ is_read: true })
+    .in('id', messageIds)
+
+  if (error) {
+    throw new Error(error.message)
+  }
+}
+
+/* ───────────── EMAIL ALERT SETTINGS ───────────── */
+
+export async function fetchNotificationSettings(
+  userId: string,
+): Promise<NotificationSettings> {
+  const client = assertClient()
+  const { data, error } = await client
+    .from('notification_settings')
+    .select('email_messages, email_searches')
+    .eq('user_id', userId)
+    .maybeSingle()
+
+  if (error) {
+    throw new Error(error.message)
+  }
+  return {
+    emailMessages: data?.email_messages ?? true,
+    emailSearches: data?.email_searches ?? true,
+  }
+}
+
+/** Saves the given settings and leaves the others as they are. */
+export async function saveNotificationSettings(
+  userId: string,
+  patch: Partial<NotificationSettings> & { language?: Language },
+): Promise<void> {
+  const client = assertClient()
+  const { error } = await client.from('notification_settings').upsert({
+    user_id: userId,
+    ...(patch.emailMessages !== undefined && { email_messages: patch.emailMessages }),
+    ...(patch.emailSearches !== undefined && { email_searches: patch.emailSearches }),
+    ...(patch.language !== undefined && { language: patch.language }),
+  })
+
+  if (error) {
+    throw new Error(error.message)
+  }
 }
 
 /* ───────────── REPORTS ───────────── */

@@ -19,7 +19,8 @@ import {
   type Language,
 } from '../lib/i18n.ts'
 import type { Listing } from '../types/listing.ts'
-import { formatRWF, getInitials, isAvailableNow } from '../utils/format.ts'
+import { formatRWF, isAvailableNow } from '../utils/format.ts'
+import { Avatar } from './Avatar.tsx'
 import { RoomBlueprint } from './RoomBlueprint.tsx'
 
 interface ListingCardProps {
@@ -104,12 +105,11 @@ export function ListingCard({
       ) : (
         <div className="relative flex items-start justify-between gap-4 border-b border-rule-strong bg-gorilla-plum p-5 text-white">
           <div className="flex items-center gap-3.5">
-            <div
-              className="flex h-12 w-12 shrink-0 items-center justify-center border border-white/50 bg-canvas font-display text-lg font-bold text-gorilla-plum"
-              aria-hidden="true"
-            >
-              {getInitials(listing.contactName)}
-            </div>
+            <Avatar
+              name={listing.contactName}
+              url={listing.contactAvatar}
+              className="h-12 w-12 text-lg"
+            />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <span className="truncate font-display text-base font-bold tracking-tight">

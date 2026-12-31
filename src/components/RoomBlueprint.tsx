@@ -12,7 +12,7 @@ interface RoomBlueprintProps {
 
 /**
  * Renders a crisp architectural floorplan + elevation SVG tailored to each property type
- * (room, studio, apartment, house/villa, guesthouse/lodge, commercial/office),
+ * (room, studio, apartment, or house),
  * or renders a provided photo URL directly when present.
  */
 export function RoomBlueprint({
@@ -64,8 +64,9 @@ export function RoomBlueprint({
 
         <rect width="400" height="300" fill={`url(#grid-${id})`} />
 
-        {/* Room / Flatshare */}
-        {propertyType === 'Room / Flatshare' && (
+        {/* Room categories */}
+        {(propertyType === 'SmallBigRooms' ||
+          propertyType === 'Shared accommodation') && (
           <g stroke="#0a0a0a" fill="none">
             <rect x="92" y="48" width="216" height="202" fill="#ffffff" strokeWidth="2.5" />
             <line x1="152" y1="48" x2="248" y2="48" stroke="#ffffff" strokeWidth="5" />
@@ -87,8 +88,8 @@ export function RoomBlueprint({
           </g>
         )}
 
-        {/* Studio */}
-        {propertyType === 'Studio' && (
+        {/* Chambrette */}
+        {propertyType === 'Chambrette' && (
           <g stroke="#0a0a0a" fill="none">
             <rect x="66" y="54" width="268" height="192" fill="#ffffff" strokeWidth="2.5" />
             {/* Bath partition */}
@@ -114,8 +115,8 @@ export function RoomBlueprint({
           </g>
         )}
 
-        {/* Apartment */}
-        {propertyType === 'Apartment' && (
+        {/* Apartments and flats */}
+        {(propertyType === 'Apartments' || propertyType === 'Flats') && (
           <g stroke="#0a0a0a" fill="none">
             <rect x="52" y="62" width="296" height="186" fill="#ffffff" strokeWidth="2.5" />
             {/* Balcony */}
@@ -143,8 +144,8 @@ export function RoomBlueprint({
           </g>
         )}
 
-        {/* House / Villa */}
-        {propertyType === 'House / Villa' && (
+        {/* Houses */}
+        {propertyType === 'Houses' && (
           <g stroke="#0a0a0a" fill="none">
             {/* Compound perimeter */}
             <rect x="44" y="38" width="312" height="224" fill="#f5f3ff" stroke="#4c1d95" strokeWidth="1.3" strokeDasharray="5 3" />
@@ -161,48 +162,6 @@ export function RoomBlueprint({
             <circle cx="102" cy="242" r="9" fill="#4c1d95" fillOpacity="0.2" stroke="#4c1d95" strokeWidth="1.2" />
             {/* Roof terrace accent */}
             <rect x="190" y="90" width="84" height="50" fill={furnished ? '#f5f3ff' : 'none'} stroke="#4c1d95" strokeWidth="1.2" />
-          </g>
-        )}
-
-        {/* Guesthouse / Lodge */}
-        {propertyType === 'Guesthouse / Lodge' && (
-          <g stroke="#0a0a0a" fill="none">
-            {/* Shaded veranda */}
-            <rect x="64" y="46" width="272" height="52" fill="#f5f3ff" stroke="#4c1d95" strokeWidth="1.5" strokeDasharray="4 2" />
-            {/* Lodge suite */}
-            <rect x="64" y="98" width="272" height="150" fill="#ffffff" strokeWidth="2.5" />
-            <line x1="176" y1="98" x2="310" y2="98" stroke="#ffffff" strokeWidth="5" />
-            <line x1="176" y1="94" x2="310" y2="94" stroke="#4c1d95" strokeWidth="1.8" />
-            <line x1="176" y1="102" x2="310" y2="102" stroke="#4c1d95" strokeWidth="1.8" />
-            {/* Ensuite corner */}
-            <path d="M 64 176 L 146 176 L 146 248" strokeWidth="2" />
-            <rect x="78" y="192" width="50" height="40" rx="6" fill="#f5f3ff" strokeWidth="1.3" />
-            {/* Terrace chairs */}
-            <circle cx="122" cy="72" r="10" fill="#3b0764" />
-            <circle cx="164" cy="72" r="10" fill="#3b0764" />
-            {/* King bed */}
-            <rect x="206" y="128" width="110" height="96" fill="#f5f3ff" strokeWidth="1.5" />
-            <rect x="216" y="140" width="40" height="22" fill="#ffffff" strokeWidth="1.2" />
-            <rect x="266" y="140" width="40" height="22" fill="#ffffff" strokeWidth="1.2" />
-          </g>
-        )}
-
-        {/* Commercial / Office */}
-        {propertyType === 'Commercial / Office' && (
-          <g stroke="#0a0a0a" fill="none">
-            <rect x="46" y="48" width="308" height="202" fill="#ffffff" strokeWidth="2.5" />
-            {/* Glass boardroom */}
-            <rect x="62" y="64" width="114" height="86" fill="#f5f3ff" stroke="#4c1d95" strokeWidth="1.8" />
-            <rect x="86" y="90" width="66" height="34" fill="#3b0764" fillOpacity="0.16" stroke="#3b0764" strokeWidth="1.2" />
-            {/* Workstations */}
-            <rect x="204" y="72" width="128" height="28" fill="#3b0764" strokeWidth="1" />
-            <rect x="204" y="122" width="128" height="28" fill="#3b0764" fillOpacity="0.2" stroke="#3b0764" strokeWidth="1.3" />
-            <rect x="204" y="172" width="128" height="28" fill="#3b0764" fillOpacity="0.2" stroke="#3b0764" strokeWidth="1.3" />
-            {/* Reception desk */}
-            <path d="M 62 214 L 148 214 L 148 186" stroke="#0a0a0a" strokeWidth="3.5" />
-            {/* Main entry */}
-            <line x1="158" y1="250" x2="210" y2="250" stroke="#ffffff" strokeWidth="5" />
-            <line x1="158" y1="246" x2="210" y2="246" stroke="#4c1d95" strokeWidth="1.8" />
           </g>
         )}
 

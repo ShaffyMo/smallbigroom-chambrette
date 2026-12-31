@@ -10,6 +10,7 @@ interface NavbarProps {
   profile: UserProfile | null
   savedCount: number
   savedOnly: boolean
+  unreadCount: number
   onToggleSavedOnly: () => void
   onOpenAccountDrawer: () => void
   onOpenPostModal: () => void
@@ -26,6 +27,7 @@ export function Navbar({
   profile,
   savedCount,
   savedOnly,
+  unreadCount,
   onToggleSavedOnly,
   onOpenAccountDrawer,
   onOpenPostModal,
@@ -149,6 +151,14 @@ export function Navbar({
               >
                 <User className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">{t.myAccount}</span>
+                {unreadCount > 0 && (
+                  <span className="hidden bg-gorilla px-1.5 font-mono text-[11px] text-white sm:inline">
+                    <span aria-hidden="true">{unreadCount}</span>
+                    <span className="sr-only">
+                      {unreadCount} {COPY[lang].messages.unread}
+                    </span>
+                  </span>
+                )}
               </button>
               <button
                 type="button"
@@ -174,7 +184,7 @@ export function Navbar({
           <button
             type="button"
             onClick={onOpenPostModal}
-            className="inline-flex h-9 items-center gap-1.5 border border-ink bg-ink px-2.5 text-xs font-semibold uppercase tracking-wider text-white transition-colors hover:border-gorilla hover:bg-gorilla focus:outline-none focus-visible:ring-2 focus-visible:ring-gorilla focus-visible:ring-offset-2 sm:px-3.5"
+            className="hidden h-9 items-center gap-1.5 border border-ink bg-ink px-2.5 text-xs font-semibold uppercase tracking-wider text-white transition-colors hover:border-gorilla hover:bg-gorilla focus:outline-none focus-visible:ring-2 focus-visible:ring-gorilla focus-visible:ring-offset-2 sm:inline-flex sm:px-3.5"
           >
             <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
             <span className="hidden sm:inline">{t.postShort}</span>

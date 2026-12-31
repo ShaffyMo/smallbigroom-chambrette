@@ -8,8 +8,10 @@ import {
   Inbox,
   Loader2,
   Pencil,
+  Search,
   Send,
   Trash2,
+  User,
   X,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -19,6 +21,7 @@ import {
   fetchInboxConversations,
   fetchMyListings,
   insertMessage,
+  markMessagesRead,
   toggleListingActive,
   updateListing,
 } from '../lib/database.ts'
@@ -29,39 +32,56 @@ import {
   translateRelativePosted,
   type Language,
 } from '../lib/i18n.ts'
-import type {
-  BillingPeriod,
-  InboxConversation,
-  Listing,
-  UserProfile,
+import {
+  EMPTY_HOUSEHOLD,
+  type BillingPeriod,
+  type HouseholdDetails,
+  type InboxConversation,
+  type Listing,
+  type UserProfile,
 } from '../types/listing.ts'
-import { formatRWF, getInitials } from '../utils/format.ts'
+import { formatRWF } from '../utils/format.ts'
+import { Avatar } from './Avatar.tsx'
+import { HouseholdFields } from './HouseholdFields.tsx'
+import { ProfileForm } from './ProfileForm.tsx'
+import { SavedSearches } from './SavedSearches.tsx'
 
-type DrawerTab = 'listings' | 'inbox'
+export type DrawerTab = 'listings' | 'searches' | 'inbox' | 'profile'
 
 interface AccountDrawerProps {
+  /** Tab to open on, when a link asked for one */
+  initialTab: DrawerTab | null
   isOpen: boolean
   userId: string
   userEmail: string | null
   profile: UserProfile | null
   lang: Language
+  unreadCount: number
+  onUnreadChanged: () => void
+  onProfileSaved: (profile: UserProfile) => void
   onClose: () => void
   onListingsChanged: () => void
   onToast: (message: string) => void
 }
 
 export function AccountDrawer({
+  initialTab,
   isOpen,
   userId,
   userEmail,
   profile,
   lang,
+  unreadCount,
+  onUnreadChanged,
+  onProfileSaved,
   onClose,
   onListingsChanged,
   onToast,
 }: AccountDrawerProps) {
   const t = COPY[lang].account
-  const [tab, setTab] = useState<DrawerTab>('listings')
+  const [tab, setTab] = useState<DrawerTab>(
+    initialTab ?? (unreadCount > 0 ? 'inbox' : 'listings'),
+  )
 
   const [myListings, setMyListings] = useState<Listing[]>([])
   const [listingsLoading, setListingsLoading] = useState(true)
@@ -77,6 +97,8 @@ export function AccountDrawer({
   const [editBills, setEditBills] = useState(false)
   const [editDate, setEditDate] = useState('')
   const [editPhone, setEditPhone] = useState('')
+  const [editHousehold, setEditHousehold] =
+    useState<HouseholdDetails>(EMPTY_HOUSEHOLD)
   const [savingEdit, setSavingEdit] = useState(false)
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -128,7 +150,6 @@ export function AccountDrawer({
     let cancelled = false
 
     async function loadInbox() {
-      setInboxLoading(true)
       setInboxError(null)
       try {
         const rows = await fetchInboxConversations(userId)
@@ -146,7 +167,21 @@ export function AccountDrawer({
     return () => {
       cancelled = true
     }
-  }, [isOpen, userId, inboxTick])
+    // A changed unread count means there is something new to load
+  }, [isOpen, userId, inboxTick, unreadCount])
+
+  const activeConversation =
+    conversations.find((conv) => conv.key === activeConvKey) ?? null
+
+  useEffect(() => {
+    if (!isOpen || tab !== 'inbox' || !activeConversation?.unreadCount) return
+    const ids = activeConversation.messages
+      .filter((msg) => msg.receiverId === userId && !msg.isRead)
+      .map((msg) => msg.id)
+    markMessagesRead(ids).then(onUnreadChanged, (err: unknown) =>
+      console.warn('[Supabase] Unable to mark messages read:', err),
+    )
+  }, [isOpen, tab, activeConversation, userId, onUnreadChanged])
 
   if (!isOpen) return null
 
@@ -162,13 +197,14 @@ export function AccountDrawer({
     setEditBills(item.billsIncluded)
     setEditDate(item.availableFrom)
     setEditPhone(item.contactPhone)
+    setEditHousehold(item.household)
   }
 
   const handleSaveEdit = async (item: Listing) => {
     setSavingEdit(true)
     setListingsError(null)
     try {
-      const updated = await updateListing(item.id, userId, {
+      const { listing: updated, detailsSaved } = await updateListing(item.id, userId, {
         title: editTitle.trim(),
         description: editDescription.trim(),
         priceRwf: Math.max(10_000, Number(editPrice) || item.priceRwf),
@@ -180,11 +216,12 @@ export function AccountDrawer({
         availableFrom: editDate,
         contactPhone: editPhone.trim(),
         isActive: item.isActive,
+        household: editHousehold,
       })
       setMyListings((prev) => prev.map((row) => (row.id === updated.id ? updated : row)))
       setEditingId(null)
       onListingsChanged()
-      onToast(t.updatedToast)
+      onToast(detailsSaved ? t.updatedToast : COPY[lang].search.detailsNotSaved)
     } catch (err) {
       setListingsError(err instanceof Error ? err.message : 'Update failed.')
     } finally {
@@ -228,8 +265,7 @@ export function AccountDrawer({
     }
   }
 
-  const activeConversation =
-    conversations.find((conv) => conv.key === activeConvKey) ?? null
+  const lastMessage = activeConversation?.messages.at(-1)
 
   const handleSendReply = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -269,9 +305,11 @@ export function AccountDrawer({
         {/* Drawer header */}
         <div className="flex items-center justify-between border-b border-rule-strong bg-gorilla-plum px-6 py-4 text-white">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center border border-white/50 bg-canvas font-display text-sm font-bold text-gorilla-plum">
-              {getInitials(profile?.fullName || userEmail || 'U')}
-            </div>
+            <Avatar
+              name={profile?.fullName || userEmail || 'U'}
+              url={profile?.avatarUrl}
+              className="h-10 w-10 text-sm"
+            />
             <div className="min-w-0">
               <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-gorilla-lavender">
                 {t.title}
@@ -296,7 +334,7 @@ export function AccountDrawer({
         </div>
 
         {/* Tab switcher */}
-        <div className="grid grid-cols-2 border-b border-rule-strong bg-gorilla-tint">
+        <div className="grid grid-cols-4 border-b border-rule-strong bg-gorilla-tint max-sm:[&>button]:gap-1 max-sm:[&>button]:text-[10px] max-sm:[&>button]:tracking-normal">
           <button
             type="button"
             onClick={() => setTab('listings')}
@@ -306,11 +344,20 @@ export function AccountDrawer({
                 : 'text-ink hover:bg-white'
             }`}
           >
-            <Building2 className="h-3.5 w-3.5" />
+            <Building2 className="hidden h-3.5 w-3.5 sm:block" />
             <span>{t.tabListings}</span>
-            <span className="font-mono text-[11px] opacity-80">
-              {myListings.length}
-            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('searches')}
+            className={`flex h-11 items-center justify-center gap-2 border-l border-rule-strong text-xs font-bold uppercase tracking-wider transition-colors ${
+              tab === 'searches'
+                ? 'bg-gorilla text-white'
+                : 'text-ink hover:bg-white'
+            }`}
+          >
+            <Search className="hidden h-3.5 w-3.5 sm:block" />
+            <span>{COPY[lang].search.savedTab}</span>
           </button>
           <button
             type="button"
@@ -321,17 +368,42 @@ export function AccountDrawer({
                 : 'text-ink hover:bg-white'
             }`}
           >
-            <Inbox className="h-3.5 w-3.5" />
+            <Inbox className="hidden h-3.5 w-3.5 sm:block" />
             <span>{t.tabInbox}</span>
-            <span className="font-mono text-[11px] opacity-80">
-              {conversations.length}
-            </span>
+            {unreadCount > 0 && (
+              <span className="bg-gorilla-plum px-1.5 font-mono text-[11px] text-white">
+                {unreadCount}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('profile')}
+            className={`flex h-11 items-center justify-center gap-2 border-l border-rule-strong text-xs font-bold uppercase tracking-wider transition-colors ${
+              tab === 'profile'
+                ? 'bg-gorilla text-white'
+                : 'text-ink hover:bg-white'
+            }`}
+          >
+            <User className="hidden h-3.5 w-3.5 sm:block" />
+            <span>{COPY[lang].profile.tab}</span>
           </button>
         </div>
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-5 sm:p-6">
-          {tab === 'listings' ? (
+          {tab === 'profile' ? (
+            <ProfileForm
+              key={profile?.id ?? 'none'}
+              lang={lang}
+              userId={userId}
+              profile={profile}
+              onSaved={onProfileSaved}
+              onToast={onToast}
+            />
+          ) : tab === 'searches' ? (
+            <SavedSearches lang={lang} userId={userId} onOpen={onClose} />
+          ) : tab === 'listings' ? (
             /* ── MY LISTINGS TAB ── */
             <div className="space-y-4">
               {listingsError && (
@@ -448,6 +520,13 @@ export function AccountDrawer({
                             value={editDescription}
                             onChange={(e) => setEditDescription(e.target.value)}
                             className="w-full resize-none border border-rule-strong bg-canvas p-2.5 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-gorilla"
+                          />
+                          <HouseholdFields
+                            idPrefix={`edit-${item.id}`}
+                            lang={lang}
+                            kind={item.listingKind}
+                            value={editHousehold}
+                            onChange={setEditHousehold}
                           />
                           <div className="flex items-center justify-end gap-2">
                             <button
@@ -632,6 +711,9 @@ export function AccountDrawer({
                           <span className="mt-1 font-mono text-[10px] text-ink-subtle">
                             {isMine ? t.you : activeConversation.otherUserName} ·{' '}
                             {translateRelativePosted(msg.createdAt, lang)}
+                            {msg.id === lastMessage?.id &&
+                              isMine &&
+                              ` · ${msg.isRead ? COPY[lang].messages.seen : COPY[lang].messages.sent}`}
                           </span>
                         </div>
                       )
@@ -687,9 +769,11 @@ export function AccountDrawer({
                         className="flex w-full items-start justify-between gap-3 border border-rule-strong bg-canvas p-4 text-left transition-colors hover:border-gorilla hover:bg-gorilla-tint"
                       >
                         <div className="flex min-w-0 items-start gap-3">
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-gorilla-plum bg-gorilla-plum font-display text-xs font-bold text-white">
-                            {getInitials(conv.otherUserName)}
-                          </span>
+                          <Avatar
+                            name={conv.otherUserName}
+                            url={conv.otherUserAvatar}
+                            className="h-9 w-9 border border-gorilla-plum text-xs"
+                          />
                           <div className="min-w-0">
                             <p className="truncate font-display text-sm font-bold text-ink">
                               {conv.otherUserName}
@@ -710,9 +794,11 @@ export function AccountDrawer({
                           <span className="font-mono text-[10px] text-ink-subtle">
                             {translateRelativePosted(conv.lastMessageAt, lang)}
                           </span>
-                          <span className="border border-gorilla bg-gorilla px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">
-                            {conv.messages.length}
-                          </span>
+                          {conv.unreadCount > 0 && (
+                            <span className="bg-gorilla px-1.5 py-0.5 text-[11px] font-semibold text-white">
+                              {conv.unreadCount} {COPY[lang].messages.unread}
+                            </span>
+                          )}
                         </div>
                       </button>
                     )

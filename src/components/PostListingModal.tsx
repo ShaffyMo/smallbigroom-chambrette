@@ -13,13 +13,16 @@ import {
 } from '../lib/amenities.ts'
 import { uploadListingImages } from '../lib/database.ts'
 import { COPY, translatePropertyType, type Language } from '../lib/i18n.ts'
-import type {
-  BillingPeriod,
-  ListingKind,
-  NewListingInput,
-  PropertyType,
-  UserProfile,
+import {
+  EMPTY_HOUSEHOLD,
+  type BillingPeriod,
+  type HouseholdDetails,
+  type ListingKind,
+  type NewListingInput,
+  type PropertyType,
+  type UserProfile,
 } from '../types/listing.ts'
+import { HouseholdFields } from './HouseholdFields.tsx'
 
 const MAX_PHOTOS = 5
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024 // 5 MB
@@ -54,7 +57,7 @@ export function PostListingModal({
   const t = COPY[lang].post
   const h = COPY[lang].hero
   const [listingKind, setListingKind] = useState<ListingKind>(defaultKind)
-  const [propertyType, setPropertyType] = useState<PropertyType>('Apartment')
+  const [propertyType, setPropertyType] = useState<PropertyType>('Apartments')
   const [billingPeriod, setBillingPeriod] = useState<BillingPeriod>('month')
   const [title, setTitle] = useState('')
   const [city, setCity] = useState<string>(CITIES[0])
@@ -63,12 +66,15 @@ export function PostListingModal({
   const [depositRwf, setDepositRwf] = useState('')
   const [furnished, setFurnished] = useState(true)
   const [billsIncluded, setBillsIncluded] = useState(false)
-  const [availableFrom, setAvailableFrom] = useState('2027-01-05')
+  const [availableFrom, setAvailableFrom] = useState(() =>
+    new Date().toISOString().slice(0, 10),
+  )
   const [contactName, setContactName] = useState(profile?.fullName ?? '')
   const [contactPhone, setContactPhone] = useState(profile?.phone || '+250 788 ')
   const [imagesRaw, setImagesRaw] = useState('')
   const [selectedAmenities, setSelectedAmenities] = useState<string[]>([])
   const [description, setDescription] = useState('')
+  const [household, setHousehold] = useState<HouseholdDetails>(EMPTY_HOUSEHOLD)
 
   const [pendingPhotos, setPendingPhotos] = useState<PendingPhoto[]>([])
   const [isDragging, setIsDragging] = useState(false)
@@ -105,6 +111,13 @@ export function PostListingModal({
 
   const neighborhoodSuggestions = RWANDA_LOCATIONS[city] ?? []
   const remainingSlots = MAX_PHOTOS - pendingPhotos.length
+
+  // The questions mean something different for a room and for a person
+  const handleKindChange = (next: ListingKind) => {
+    if (next === listingKind) return
+    setListingKind(next)
+    setHousehold(EMPTY_HOUSEHOLD)
+  }
 
   const toggleAmenity = (key: string) => {
     setSelectedAmenities((prev) =>
@@ -224,6 +237,7 @@ export function PostListingModal({
         contactPhone: contactPhone.trim(),
         images: combinedImages,
         amenities: selectedAmenities,
+        household,
         contactName: contactName.trim() || undefined,
       }
 
@@ -279,7 +293,7 @@ export function PostListingModal({
           <div className="mb-5 grid grid-cols-2 border border-ink">
             <button
               type="button"
-              onClick={() => setListingKind('available')}
+              onClick={() => handleKindChange('available')}
               className={`h-11 px-2 text-xs font-bold uppercase tracking-wider transition-colors ${
                 listingKind === 'available'
                   ? 'bg-gorilla text-white'
@@ -290,7 +304,7 @@ export function PostListingModal({
             </button>
             <button
               type="button"
-              onClick={() => setListingKind('wanted')}
+              onClick={() => handleKindChange('wanted')}
               className={`h-11 border-l border-ink px-2 text-xs font-bold uppercase tracking-wider transition-colors ${
                 listingKind === 'wanted'
                   ? 'bg-gorilla text-white'
@@ -315,10 +329,6 @@ export function PostListingModal({
                 onChange={(e) => {
                   const next = e.target.value as PropertyType
                   setPropertyType(next)
-                  if (next === 'Guesthouse / Lodge') {
-                    setBillingPeriod('night')
-                    setPriceRwf('75000')
-                  }
                 }}
                 className="h-10 w-full border border-rule-strong bg-canvas px-3 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-gorilla"
               >
@@ -550,6 +560,16 @@ export function PostListingModal({
                   listingKind === 'available' ? t.descAvailablePh : t.descWantedPh
                 }
                 className="w-full resize-none border border-rule-strong bg-canvas p-3 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-2 focus:ring-gorilla"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <HouseholdFields
+                idPrefix="post"
+                lang={lang}
+                kind={listingKind}
+                value={household}
+                onChange={setHousehold}
               />
             </div>
 

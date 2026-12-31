@@ -1,16 +1,52 @@
 export type ListingKind = 'available' | 'wanted'
 
 export type PropertyType =
-  | 'Room / Flatshare'
-  | 'Studio'
-  | 'Apartment'
-  | 'House / Villa'
-  | 'Guesthouse / Lodge'
-  | 'Commercial / Office'
+  | 'SmallBigRooms'
+  | 'Chambrette'
+  | 'Apartments'
+  | 'Shared accommodation'
+  | 'Flats'
+  | 'Houses'
 
 export type StayDuration = 'Monthly' | 'Short-stay / Nightly' | 'Long-term'
 
 export type BillingPeriod = 'month' | 'night'
+
+export type RoomType = 'single' | 'double' | 'whole'
+
+export type Gender = 'any' | 'female' | 'male'
+
+export type OccupationGroup = 'any' | 'student' | 'professional'
+
+/**
+ * Flatshare details on an ad. On a room they say who would suit it, on a
+ * "looking for a place" ad they describe the person. `null` means not stated.
+ */
+export interface HouseholdDetails {
+  roomType: RoomType | null
+  minStayMonths: number | null
+  currentFlatmates: number | null
+  age: number | null
+  gender: Gender | null
+  occupationGroup: OccupationGroup | null
+  couples: boolean | null
+  smokers: boolean | null
+  pets: boolean | null
+  buddyUp: boolean | null
+}
+
+export const EMPTY_HOUSEHOLD: HouseholdDetails = {
+  roomType: null,
+  minStayMonths: null,
+  currentFlatmates: null,
+  age: null,
+  gender: null,
+  occupationGroup: null,
+  couples: null,
+  smokers: null,
+  pets: null,
+  buddyUp: null,
+}
 
 export type SortOption = 'newest' | 'price-asc' | 'price-desc' | 'available'
 
@@ -20,6 +56,7 @@ export interface UserProfile {
   phone: string
   occupation?: string
   avatarUrl?: string
+  bio?: string
   verified: boolean
   createdAt?: string
 }
@@ -52,9 +89,14 @@ export interface Listing {
   amenities: string[]
   /** ISO timestamp from created_at */
   createdAt: string
+  household: HouseholdDetails
+  /** Short public ad number, shown as #1042 */
+  refNo?: number
 
   /* Optional display metadata enriched from `profiles` or optional columns */
   contactName: string
+  contactAvatar?: string
+  contactBio?: string
   verified: boolean
   duration: StayDuration
   tags: string[]
@@ -70,12 +112,34 @@ export interface Listing {
 export interface FilterState {
   city: string
   propertyType: string
+  minPrice: number
   maxPrice: number
   furnishedOnly: boolean
   billsIncludedOnly: boolean
   searchQuery: string
   sortBy: SortOption
   savedOnly: boolean
+  roomType: RoomType | 'All'
+  gender: Gender | 'All'
+  occupationGroup: OccupationGroup | 'All'
+  couplesOnly: boolean
+  smokersOnly: boolean
+  petsOnly: boolean
+  ensuiteOnly: boolean
+  photosOnly: boolean
+  buddyUpOnly: boolean
+  /** ISO date YYYY-MM-DD, or empty for any date */
+  moveInBy: string
+  /** Longest minimum stay accepted, in months. 0 means any */
+  maxStayMonths: number
+}
+
+export interface SavedSearch {
+  id: string
+  label: string
+  /** The search page query string */
+  query: string
+  lastViewedAt: string
 }
 
 export interface NewListingInput {
@@ -94,6 +158,7 @@ export interface NewListingInput {
   contactPhone: string
   images: string[]
   amenities: string[]
+  household: HouseholdDetails
   /* Used to keep owner's `profiles` row up to date */
   contactName?: string
 }
@@ -117,6 +182,7 @@ export interface UpdateListingInput {
   availableFrom: string
   contactPhone: string
   isActive: boolean
+  household: HouseholdDetails
 }
 
 export interface InboxMessage {
@@ -127,6 +193,7 @@ export interface InboxMessage {
   senderContact: string
   body: string
   createdAt: string
+  isRead: boolean
 }
 
 export interface InboxConversation {
@@ -136,6 +203,13 @@ export interface InboxConversation {
   otherUserId: string | null
   otherUserName: string
   otherUserContact: string
+  otherUserAvatar?: string
+  unreadCount: number
   messages: InboxMessage[]
   lastMessageAt: string
+}
+
+export interface NotificationSettings {
+  emailMessages: boolean
+  emailSearches: boolean
 }

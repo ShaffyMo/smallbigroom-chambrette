@@ -8,10 +8,10 @@
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   full_name text not null default '',
-  phone text not null default '',
+  avatar_initials text,
   occupation text,
-  avatar_url text,
-  verified boolean not null default false,
+  phone_whatsapp text,
+  is_verified boolean not null default false,
   created_at timestamptz not null default now()
 );
 
@@ -32,12 +32,12 @@ create table if not exists public.listings (
   owner_id uuid references public.profiles(id) on delete set null,
   listing_kind text not null check (listing_kind in ('available', 'wanted')),
   property_type text not null check (property_type in (
-    'Room / Flatshare',
-    'Studio',
-    'Apartment',
-    'House / Villa',
-    'Guesthouse / Lodge',
-    'Commercial / Office'
+    'SmallBigRooms',
+    'Chambrette',
+    'Apartments',
+    'Shared accommodation',
+    'Flats',
+    'Houses'
   )),
   title text not null,
   description text not null,
@@ -102,8 +102,8 @@ create table if not exists public.messages (
   listing_id uuid not null references public.listings(id) on delete cascade,
   sender_id uuid references public.profiles(id) on delete set null,
   receiver_id uuid references public.profiles(id) on delete set null,
-  sender_contact text not null,
   body text not null,
+  is_read boolean not null default false,
   created_at timestamptz not null default now()
 );
 
@@ -141,3 +141,8 @@ create policy "Reporters can view their own reports"
 --           and (storage.foldername(name))[1] = auth.uid()::text
 --   DELETE: authenticated users where bucket_id = 'listing-images'
 --           and (storage.foldername(name))[1] = auth.uid()::text
+
+-- 7. AFTER THIS FILE, run these in order:
+--   supabase/migrations/20261231_flatshare_features.sql
+--   supabase/migrations/20261231_trust_messages_profiles.sql
+-- For email alerts, see supabase/alerts/README.md.

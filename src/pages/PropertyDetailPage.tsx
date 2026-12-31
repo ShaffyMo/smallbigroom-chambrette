@@ -21,7 +21,8 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
+import { Avatar } from '../components/Avatar.tsx'
 import { RoomBlueprint } from '../components/RoomBlueprint.tsx'
 import {
   AMENITY_GROUP_LABELS,
@@ -29,6 +30,7 @@ import {
   getAmenityItem,
   getAmenityLabel,
 } from '../lib/amenities.ts'
+import { getHouseholdFacts } from '../lib/household.ts'
 import { fetchListingById, insertMessage, insertReport } from '../lib/database.ts'
 import {
   COPY,
@@ -43,7 +45,6 @@ import {
   formatRWF,
   formatTelUrl,
   formatWhatsAppUrl,
-  getInitials,
 } from '../utils/format.ts'
 
 interface PropertyDetailPageProps {
@@ -66,6 +67,10 @@ export function PropertyDetailPage({
   onToast,
 }: PropertyDetailPageProps) {
   const { id } = useParams<{ id: string }>()
+  const location = useLocation()
+  // Back to the same search when the visitor came from one
+  const from = (location.state as { from?: string } | null)?.from
+  const backTo = from?.startsWith('/search') ? from : '/search'
   const t = COPY[lang].detail
   const r = COPY[lang].report
   const c = COPY[lang].card
@@ -255,7 +260,7 @@ export function PropertyDetailPage({
     return (
       <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:px-8">
         <Link
-          to="/"
+          to={backTo}
           className="mb-8 inline-flex h-10 items-center gap-2 border border-rule-strong bg-canvas px-4 font-mono text-xs font-semibold uppercase tracking-wider text-ink transition-colors hover:border-gorilla hover:bg-gorilla-tint"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
@@ -271,7 +276,7 @@ export function PropertyDetailPage({
             {error ?? t.notFoundBody}
           </p>
           <Link
-            to="/"
+            to={backTo}
             className="mt-6 inline-flex h-11 items-center gap-2 border border-gorilla bg-gorilla px-6 text-xs font-bold uppercase tracking-wider text-white hover:bg-gorilla-hover"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -305,13 +310,19 @@ export function PropertyDetailPage({
     return { groupKey, items }
   }).filter((group) => group.items.length > 0)
 
+  const householdFacts = getHouseholdFacts(
+    listing.household,
+    listing.listingKind,
+    lang,
+  )
+
   return (
     <div className="bg-canvas">
       {/* Top back bar */}
       <div className="border-b border-rule-strong bg-gorilla-tint">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
           <Link
-            to="/"
+            to={backTo}
             className="inline-flex h-9 items-center gap-2 border border-rule-strong bg-canvas px-3.5 font-mono text-xs font-semibold uppercase tracking-wider text-ink transition-colors hover:border-gorilla hover:bg-gorilla hover:text-white"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
@@ -325,6 +336,11 @@ export function PropertyDetailPage({
             {!listing.isActive && (
               <span className="border border-ink bg-ink px-2 py-0.5 font-semibold text-white">
                 {t.hiddenBadge}
+              </span>
+            )}
+            {listing.refNo !== undefined && (
+              <span>
+                {COPY[lang].search.ref} #{listing.refNo}
               </span>
             )}
             <span className="hidden sm:inline">
@@ -513,6 +529,27 @@ export function PropertyDetailPage({
               </div>
             </div>
 
+            {householdFacts.length > 0 && (
+              <section className="border-t border-rule-strong pt-6">
+                <h2 className="font-display text-xl font-bold tracking-tight text-ink">
+                  {isAvailable
+                    ? COPY[lang].household.titleRoom
+                    : COPY[lang].household.titlePersonDetail}
+                </h2>
+                <dl className="mt-3 grid gap-x-10 sm:grid-cols-2">
+                  {householdFacts.map((fact) => (
+                    <div
+                      key={fact.label}
+                      className="flex justify-between gap-4 border-b border-rule py-2.5 text-sm"
+                    >
+                      <dt className="text-ink-muted">{fact.label}</dt>
+                      <dd className="text-right font-semibold text-ink">{fact.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            )}
+
             {/* Description */}
             <section className="border-t border-rule-strong pt-6">
               <h2 className="font-display text-xl font-bold tracking-tight text-ink">
@@ -576,12 +613,11 @@ export function PropertyDetailPage({
             <div className="border-2 border-ink bg-canvas shadow-[6px_6px_0px_#0a0a0a]">
               {/* Bold purple header */}
               <div className="flex items-center gap-3.5 border-b border-ink bg-gorilla-plum p-5 text-white">
-                <div
-                  className="flex h-12 w-12 shrink-0 items-center justify-center border border-white/50 bg-canvas font-display text-lg font-bold text-gorilla-plum"
-                  aria-hidden="true"
-                >
-                  {getInitials(listing.contactName)}
-                </div>
+                <Avatar
+                  name={listing.contactName}
+                  url={listing.contactAvatar}
+                  className="h-14 w-14 text-lg"
+                />
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
                     <p className="truncate font-display text-base font-bold">
@@ -607,6 +643,12 @@ export function PropertyDetailPage({
               </div>
 
               <div className="space-y-4 p-5">
+                {listing.contactBio && (
+                  <p className="whitespace-pre-line text-sm leading-relaxed text-ink">
+                    {listing.contactBio}
+                  </p>
+                )}
+
                 {/* Price readout */}
                 <div className="border border-rule-strong bg-gorilla-tint px-4 py-3">
                   <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-gorilla-hover">

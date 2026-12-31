@@ -1,12 +1,17 @@
-import type { Listing, PropertyType, StayDuration } from '../types/listing.ts'
+import {
+  EMPTY_HOUSEHOLD,
+  type Listing,
+  type PropertyType,
+  type StayDuration,
+} from '../types/listing.ts'
 
 export const PROPERTY_TYPES: readonly PropertyType[] = [
-  'Room / Flatshare',
-  'Studio',
-  'Apartment',
-  'House / Villa',
-  'Guesthouse / Lodge',
-  'Commercial / Office',
+  'SmallBigRooms',
+  'Chambrette',
+  'Apartments',
+  'Shared accommodation',
+  'Flats',
+  'Houses',
 ] as const
 
 export const STAY_DURATIONS: readonly StayDuration[] = [
@@ -54,7 +59,7 @@ export const MOCK_LISTINGS: Listing[] = [
     id: 'rw-avail-1',
     ownerId: null,
     listingKind: 'available',
-    propertyType: 'Apartment',
+    propertyType: 'Apartments',
     duration: 'Monthly',
     billingPeriod: 'month',
     title: 'Bright 1-bedroom apartment 5 mins from Kimironko Market',
@@ -75,6 +80,7 @@ export const MOCK_LISTINGS: Listing[] = [
     images: [],
     amenities: ['Running Water (WASAC)', 'Backup Water Tank', 'Gated Compound', 'Private Parking'],
     tags: ['Gated compound', 'Water tank', 'Balcony', 'Parking'],
+    household: EMPTY_HOUSEHOLD,
     bedrooms: 1,
     bathrooms: 1,
     areaSqm: 48,
@@ -83,7 +89,7 @@ export const MOCK_LISTINGS: Listing[] = [
     id: 'rw-want-1',
     ownerId: null,
     listingKind: 'wanted',
-    propertyType: 'Room / Flatshare',
+    propertyType: 'Shared accommodation',
     duration: 'Monthly',
     billingPeriod: 'month',
     title: 'Software engineer looking for calm room or studio in Gasabo',
@@ -107,5 +113,6 @@ export const MOCK_LISTINGS: Listing[] = [
     amenities: ['Wi-Fi / Fiber Internet'],
     tags: ['Hybrid WFH', 'Needs fiber', 'Non-smoker', 'Tidy'],
     moveInFlexibility: 'Early Jan',
+    household: { ...EMPTY_HOUSEHOLD, age: 27, smokers: false },
   },
 ]

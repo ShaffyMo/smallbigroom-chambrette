@@ -66,6 +66,10 @@ export function formatRelativePosted(isoDate: string): string {
   })
 }
 
+export function isPostedToday(isoTimestamp: string): boolean {
+  return new Date(isoTimestamp).toDateString() === new Date().toDateString()
+}
+
 export function getInitials(name: string): string {
   return name
     .trim()

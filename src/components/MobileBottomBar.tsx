@@ -3,10 +3,11 @@ import { COPY, type Language } from '../lib/i18n.ts'
 
 interface MobileBottomBarProps {
   lang: Language
-  isHome: boolean
+  isBrowsing: boolean
   savedOnly: boolean
   savedCount: number
   isSignedIn: boolean
+  unreadCount: number
   onBrowse: () => void
   onSaved: () => void
   onPost: () => void
@@ -15,18 +16,19 @@ interface MobileBottomBarProps {
 
 export function MobileBottomBar({
   lang,
-  isHome,
+  isBrowsing,
   savedOnly,
   savedCount,
   isSignedIn,
+  unreadCount,
   onBrowse,
   onSaved,
   onPost,
   onAccount,
 }: MobileBottomBarProps) {
   const t = COPY[lang].mobileNav
-  const browseActive = isHome && !savedOnly
-  const savedActive = isHome && savedOnly
+  const browseActive = isBrowsing && !savedOnly
+  const savedActive = isBrowsing && savedOnly
 
   return (
     <nav
@@ -89,7 +91,17 @@ export function MobileBottomBar({
               : 'text-ink-muted hover:text-ink'
           }`}
         >
-          <User className="h-4.5 w-4.5" />
+          <span className="relative inline-flex">
+            <User className="h-4.5 w-4.5" />
+            {unreadCount > 0 && (
+              <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center bg-gorilla px-1 font-mono text-[9px] font-bold leading-none text-white">
+                <span aria-hidden="true">{unreadCount}</span>
+                <span className="sr-only">
+                  {unreadCount} {COPY[lang].messages.unread}
+                </span>
+              </span>
+            )}
+          </span>
           <span>{t.account}</span>
         </button>
       </div>

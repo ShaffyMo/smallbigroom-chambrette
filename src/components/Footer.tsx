@@ -1,6 +1,7 @@
 import { Mail, MessageCircle, ShieldAlert } from 'lucide-react'
 import { useState } from 'react'
-import { COPY, type Language } from '../lib/i18n.ts'
+import { PROPERTY_TYPES } from '../data/mockListings.ts'
+import { COPY, translatePropertyType, type Language } from '../lib/i18n.ts'
 import type { FilterState, ListingKind } from '../types/listing.ts'
 
 interface FooterProps {
@@ -44,19 +45,11 @@ export function Footer({
     propertyType: string
   }> = [
     { label: t.allProperties, kind: 'available', propertyType: 'All' },
-    {
-      label: t.roomsFlatshares,
-      kind: 'available',
-      propertyType: 'Room / Flatshare',
-    },
-    { label: t.apartments, kind: 'available', propertyType: 'Apartment' },
-    { label: t.housesVillas, kind: 'available', propertyType: 'House / Villa' },
-    { label: t.studios, kind: 'available', propertyType: 'Studio' },
-    {
-      label: t.commercial,
-      kind: 'available',
-      propertyType: 'Commercial / Office',
-    },
+    ...PROPERTY_TYPES.map((propertyType) => ({
+      label: translatePropertyType(propertyType, lang),
+      kind: 'available' as const,
+      propertyType,
+    })),
     { label: t.lookingForPlace, kind: 'wanted', propertyType: 'All' },
   ]
 
