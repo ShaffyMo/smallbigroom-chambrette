@@ -1,6 +1,7 @@
 import { ArrowRight, Search } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import heroPhoto from '../assets/hero-hillside.webp'
 import { ListingCard } from '../components/ListingCard.tsx'
 import { CITIES } from '../data/mockListings.ts'
 import { fetchListingIdByReference } from '../lib/database.ts'
@@ -107,8 +108,21 @@ export function HomePage({
 
   return (
     <>
-      <section className="w-full bg-gorilla-hover text-white">
-        <div className="mx-auto grid max-w-7xl gap-8 px-4 py-8 sm:px-6 lg:grid-cols-2 lg:items-center lg:gap-14 lg:px-8 lg:py-14">
+      <section className="relative isolate w-full overflow-hidden bg-gorilla-hover text-white">
+        <img
+          src={heroPhoto}
+          alt=""
+          width={1599}
+          height={758}
+          fetchPriority="high"
+          className="absolute inset-x-0 top-0 -z-10 h-[114%] w-full max-w-none object-cover object-[37%_0%] lg:h-full lg:object-[50%_80%]"
+        />
+        {/* Keeps the white text readable: top to bottom on phones, left to right on desktop */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 -z-10 bg-linear-to-b from-ink/55 from-45% to-transparent to-80% lg:bg-linear-to-r lg:from-ink/60 lg:from-45% lg:to-transparent lg:to-85%"
+        />
+        <div className="mx-auto grid max-w-7xl gap-8 px-4 pb-40 pt-8 sm:px-6 lg:grid-cols-2 lg:items-center lg:gap-14 lg:px-8 lg:py-14">
           <div>
             <h1 className="font-display text-3xl font-bold leading-[1.08] tracking-tight sm:text-4xl lg:text-[2.85rem]">
               {t.hero.headlineLines.map((line) => (
@@ -117,7 +131,7 @@ export function HomePage({
                 </span>
               ))}
             </h1>
-            <p className="mt-4 max-w-xl text-base leading-relaxed text-white/85">
+            <p className="mt-4 max-w-xl text-base leading-relaxed text-white">
               {t.hero.subtitle}
             </p>
           </div>
