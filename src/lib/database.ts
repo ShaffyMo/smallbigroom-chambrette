@@ -272,6 +272,7 @@ export async function insertListing(
     contact_phone: input.contactPhone,
     images: input.images,
     amenities: input.amenities,
+    ...householdToRow(input.household),
   }
 
   const insert = (row: object) =>
@@ -280,10 +281,10 @@ export async function insertListing(
   let detailsSaved = true
   let { data, error } = await insert({
     ...payload,
-    ...householdToRow(input.household),
+    ...(input.contactEmail && { contact_email: input.contactEmail }),
   })
   if (error?.code === UNKNOWN_COLUMN) {
-    // The database update has not been run: publish without the new details
+    // 20270101_contact_email.sql has not been run: publish without the email
     detailsSaved = false
     ;({ data, error } = await insert(payload))
   }
@@ -645,6 +646,7 @@ export async function updateListing(
     available_from: patch.availableFrom,
     contact_phone: patch.contactPhone,
     is_active: patch.isActive,
+    ...householdToRow(patch.household),
   }
   const update = (row: object) =>
     client
@@ -658,10 +660,10 @@ export async function updateListing(
   let detailsSaved = true
   let { data, error } = await update({
     ...payload,
-    ...householdToRow(patch.household),
+    contact_email: patch.contactEmail,
   })
   if (error?.code === UNKNOWN_COLUMN) {
-    detailsSaved = false
+    detailsSaved = patch.contactEmail === null
     ;({ data, error } = await update(payload))
   }
 
@@ -715,7 +717,6 @@ interface MessageRow {
   listing_id: string
   sender_id: string | null
   receiver_id: string | null
-  sender_contact?: string | null
   body: string
   created_at: string
   is_read?: boolean | null
@@ -724,18 +725,12 @@ interface MessageRow {
 export async function insertMessage(input: NewMessageInput): Promise<void> {
   const client = assertClient()
 
-  const payload = {
+  const { error } = await client.from('messages').insert({
     listing_id: input.listingId,
     sender_id: input.senderId,
     receiver_id: input.receiverId,
     body: input.body,
-  }
-  let { error } = await client
-    .from('messages')
-    .insert({ ...payload, sender_contact: input.senderContact })
-  if (error?.code === UNKNOWN_COLUMN) {
-    ;({ error } = await client.from('messages').insert(payload))
-  }
+  })
 
   if (error) {
     throw new Error(error.message)
@@ -788,8 +783,7 @@ export async function fetchInboxConversations(
   for (const row of rows) {
     const isSender = row.sender_id === userId
     const otherUserId = isSender ? row.receiver_id : row.sender_id
-    const senderContact = row.sender_contact ?? ''
-    const key = `${row.listing_id}::${otherUserId ?? senderContact}`
+    const key = `${row.listing_id}::${otherUserId ?? 'deleted'}`
 
     const otherProfile = otherUserId ? profileMap.get(otherUserId) : undefined
     const msg: InboxMessage = {
@@ -797,7 +791,6 @@ export async function fetchInboxConversations(
       listingId: row.listing_id,
       senderId: row.sender_id,
       receiverId: row.receiver_id,
-      senderContact,
       body: row.body,
       createdAt: row.created_at,
       isRead: Boolean(row.is_read),
@@ -809,19 +802,13 @@ export async function fetchInboxConversations(
       existing.messages.push(msg)
       existing.lastMessageAt = msg.createdAt
       existing.unreadCount += unread
-      if (!isSender && senderContact) {
-        existing.otherUserContact = senderContact
-      }
     } else {
       convMap.set(key, {
         key,
         listingId: row.listing_id,
         listingTitle: listingTitleMap.get(row.listing_id) ?? 'Listing',
         otherUserId,
-        otherUserName:
-          otherProfile?.full_name?.trim() ||
-          (!isSender && senderContact ? senderContact : 'Member'),
-        otherUserContact: !isSender ? senderContact : '',
+        otherUserName: otherProfile?.full_name?.trim() || 'Member',
         otherUserAvatar: otherProfile?.avatar_url ?? undefined,
         unreadCount: unread,
         messages: [msg],

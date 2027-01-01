@@ -19,7 +19,7 @@ interface HouseholdFieldsProps {
 const FIELD_CLASS =
   'h-10 w-full border border-rule-strong bg-canvas px-3 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-gorilla'
 const LABEL_CLASS =
-  'mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted'
+  'mb-1 block text-sm font-semibold text-ink'
 
 /** The flatshare questions, shared by the posting form and the edit form. */
 export function HouseholdFields({

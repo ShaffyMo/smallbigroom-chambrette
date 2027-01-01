@@ -4,11 +4,12 @@ import { upsertProfile } from '../lib/database.ts'
 import { COPY, type Language } from '../lib/i18n.ts'
 import { supabase, supabaseConfigError } from '../lib/supabase.ts'
 
-type AuthMode = 'signin' | 'signup'
+export type AuthMode = 'signin' | 'signup' | 'forgot'
 
 interface AuthModalProps {
   lang: Language
   isOpen: boolean
+  initialMode: AuthMode
   reason?: string | null
   onClose: () => void
   onAuthenticated: () => void
@@ -17,16 +18,17 @@ interface AuthModalProps {
 export function AuthModal({
   lang,
   isOpen,
+  initialMode,
   reason,
   onClose,
   onAuthenticated,
 }: AuthModalProps) {
   const t = COPY[lang].auth
-  const [mode, setMode] = useState<AuthMode>('signin')
+  const [mode, setMode] = useState<AuthMode>(initialMode)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [fullName, setFullName] = useState('')
-  const [phone, setPhone] = useState('+250 788 ')
+  const [phone, setPhone] = useState('+250 ')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [confirmationNote, setConfirmationNote] = useState<string | null>(null)
@@ -56,7 +58,16 @@ export function AuthModal({
 
     setLoading(true)
     try {
-      if (mode === 'signin') {
+      if (mode === 'forgot') {
+        const { error: resetError } = await supabase.auth.resetPasswordForEmail(
+          email.trim(),
+        )
+        if (resetError) {
+          setError(resetError.message)
+          return
+        }
+        setConfirmationNote(t.resetSent)
+      } else if (mode === 'signin') {
         const { error: signInError } = await supabase.auth.signInWithPassword({
           email: email.trim(),
           password,
@@ -116,14 +127,15 @@ export function AuthModal({
       >
         <div className="flex items-center justify-between border-b border-rule-strong bg-gorilla-plum px-6 py-4 text-white">
           <div>
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-gorilla-lavender">
-              smallbigroom-chambrette.com
-            </p>
             <h2
               id="auth-modal-title"
               className="mt-0.5 font-display text-xl font-bold tracking-tight"
             >
-              {mode === 'signin' ? t.signIn : t.createAccount}
+              {mode === 'forgot'
+                ? t.resetTitle
+                : mode === 'signin'
+                  ? t.signIn
+                  : t.createAccount}
             </h2>
           </div>
           <button
@@ -143,7 +155,9 @@ export function AuthModal({
             </p>
           )}
 
-          <div className="mb-5 grid grid-cols-2 border border-ink">
+          <div
+            className={`mb-5 grid-cols-2 border border-ink ${mode === 'forgot' ? 'hidden' : 'grid'}`}
+          >
             <button
               type="button"
               onClick={() => {
@@ -151,7 +165,7 @@ export function AuthModal({
                 setError(null)
                 setConfirmationNote(null)
               }}
-              className={`h-10 text-xs font-bold uppercase tracking-wider transition-colors ${
+              className={`h-10 text-sm font-bold transition-colors ${
                 mode === 'signin'
                   ? 'bg-gorilla text-white'
                   : 'bg-canvas text-ink hover:bg-gorilla-tint'
@@ -166,7 +180,7 @@ export function AuthModal({
                 setError(null)
                 setConfirmationNote(null)
               }}
-              className={`h-10 border-l border-ink text-xs font-bold uppercase tracking-wider transition-colors ${
+              className={`h-10 border-l border-ink text-sm font-bold transition-colors ${
                 mode === 'signup'
                   ? 'bg-gorilla text-white'
                   : 'bg-canvas text-ink hover:bg-gorilla-tint'
@@ -192,19 +206,20 @@ export function AuthModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="h-10 w-full border border-ink bg-ink text-xs font-bold uppercase tracking-wider text-white hover:bg-gorilla"
+                className="h-10 w-full border border-ink bg-ink text-sm font-bold text-white hover:bg-gorilla"
               >
                 {t.done}
               </button>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-3.5">
+              {mode === 'forgot' && <p className="text-sm text-ink-muted">{t.resetIntro}</p>}
               {mode === 'signup' && (
                 <>
                   <div>
                     <label
                       htmlFor="auth-name"
-                      className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted"
+                      className="mb-1 block text-sm font-semibold text-ink"
                     >
                       {t.fullName} *
                     </label>
@@ -221,7 +236,7 @@ export function AuthModal({
                   <div>
                     <label
                       htmlFor="auth-phone"
-                      className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted"
+                      className="mb-1 block text-sm font-semibold text-ink"
                     >
                       {t.phone} *
                     </label>
@@ -232,7 +247,7 @@ export function AuthModal({
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="+250 788 123 456"
-                      className="h-10 w-full border border-rule-strong bg-canvas px-3 font-mono text-sm text-ink focus:outline-none focus:ring-2 focus:ring-gorilla"
+                      className="h-10 w-full border border-rule-strong bg-canvas px-3 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-gorilla"
                     />
                   </div>
                 </>
@@ -241,7 +256,7 @@ export function AuthModal({
               <div>
                 <label
                   htmlFor="auth-email"
-                  className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted"
+                  className="mb-1 block text-sm font-semibold text-ink"
                 >
                   {t.email} *
                 </label>
@@ -256,33 +271,85 @@ export function AuthModal({
                 />
               </div>
 
-              <div>
-                <label
-                  htmlFor="auth-password"
-                  className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted"
-                >
-                  {t.password} *
-                </label>
-                <input
-                  id="auth-password"
-                  type="password"
-                  required
-                  minLength={6}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder={t.passwordPh}
-                  className="h-10 w-full border border-rule-strong bg-canvas px-3 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-gorilla"
-                />
+              {mode !== 'forgot' && (
+                <div>
+                  <label
+                    htmlFor="auth-password"
+                    className="mb-1 block text-sm font-semibold text-ink"
+                  >
+                    {t.password} *
+                  </label>
+                  <input
+                    id="auth-password"
+                    type="password"
+                    required
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={t.passwordPh}
+                    className="h-10 w-full border border-rule-strong bg-canvas px-3 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-gorilla"
+                  />
+                  {mode === 'signin' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMode('forgot')
+                        setError(null)
+                      }}
+                      className="mt-1 min-h-8 text-sm font-semibold text-gorilla underline underline-offset-4"
+                    >
+                      {t.forgot}
+                    </button>
+              )}
               </div>
+              )}
+
+              {mode === 'signup' && (
+                <p className="text-sm text-ink-muted">
+                  {t.agree}{' '}
+                  <a
+                    href="/terms"
+                    target="_blank"
+                    className="text-gorilla underline underline-offset-4"
+                  >
+                    {COPY[lang].footer.terms}
+                  </a>{' '}
+                  {t.and}{' '}
+                  <a
+                    href="/privacy"
+                    target="_blank"
+                    className="text-gorilla underline underline-offset-4"
+                  >
+                    {COPY[lang].footer.privacy}
+                  </a>
+                  .
+                </p>
+              )}
 
               <button
                 type="submit"
                 disabled={loading}
-                className="mt-2 inline-flex h-10 w-full items-center justify-center gap-2 border border-gorilla bg-gorilla text-xs font-bold uppercase tracking-wider text-white transition-colors hover:border-gorilla-hover hover:bg-gorilla-hover disabled:cursor-not-allowed disabled:opacity-60"
+                className="mt-2 inline-flex h-10 w-full items-center justify-center gap-2 border border-gorilla bg-gorilla text-sm font-bold text-white transition-colors hover:border-gorilla-hover hover:bg-gorilla-hover disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {loading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                {mode === 'signin' ? t.signIn : t.createAccount}
+                {mode === 'forgot'
+                  ? t.sendReset
+                  : mode === 'signin'
+                    ? t.signIn
+                    : t.createAccount}
               </button>
+              {mode === 'forgot' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('signin')
+                    setError(null)
+                  }}
+                  className="min-h-10 w-full text-sm font-semibold text-gorilla underline underline-offset-4"
+                >
+                  {t.backToSignIn}
+                </button>
+              )}
             </form>
           )}
         </div>

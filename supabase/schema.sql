@@ -146,4 +146,5 @@ create policy "Reporters can view their own reports"
 --   supabase/migrations/20261231_flatshare_features.sql
 --   supabase/migrations/20261231_trust_messages_profiles.sql
 --   supabase/migrations/20261231_private_phone_numbers.sql
+--   supabase/migrations/20270101_contact_email.sql
 -- For email alerts, see supabase/alerts/README.md.

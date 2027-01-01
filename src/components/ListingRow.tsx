@@ -11,7 +11,7 @@ import {
 import type { Listing } from '../types/listing.ts'
 import { formatRWF, isPostedToday } from '../utils/format.ts'
 import { Avatar } from './Avatar.tsx'
-import { RoomBlueprint } from './RoomBlueprint.tsx'
+import { ListingPhoto } from './ListingPhoto.tsx'
 
 interface ListingRowProps {
   lang: Language
@@ -54,20 +54,16 @@ export function ListingRow({
   return (
     <article className="group relative flex flex-col border border-rule-strong bg-canvas transition-shadow hover:shadow-[4px_4px_0px_#4c1d95] sm:flex-row">
       {isRoom ? (
-        <div className="relative aspect-[4/3] shrink-0 overflow-hidden border-b border-rule-strong sm:aspect-auto sm:min-h-48 sm:w-60 sm:border-b-0 sm:border-r">
+        <div
+          className={`relative ${
+            listing.images.length > 0 ? 'aspect-[4/3]' : 'aspect-[5/2]'
+          } shrink-0 overflow-hidden border-b border-rule-strong sm:aspect-auto sm:min-h-48 sm:w-60 sm:border-b-0 sm:border-r`}
+        >
           <div className="absolute inset-0">
-            <RoomBlueprint
-              id={listing.id}
-              propertyType={listing.propertyType}
-              areaSqm={listing.areaSqm}
-              bedrooms={listing.bedrooms}
-              furnished={listing.furnished}
-              imageUrl={listing.images[0]}
-              title={listing.title}
-            />
+            <ListingPhoto lang={lang} url={listing.images[0]} title={listing.title} />
           </div>
           {listing.images.length > 1 && (
-            <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 bg-ink/85 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">
+            <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 bg-ink/85 px-1.5 py-0.5 text-xs font-semibold text-white">
               <Camera className="h-3 w-3" />
               {listing.images.length} {s.photoCount}
             </span>
@@ -89,9 +85,9 @@ export function ListingRow({
 
       <div className="flex min-w-0 flex-1 flex-col p-4 sm:p-5">
         <div className="flex items-start justify-between gap-3">
-          <p className="font-mono text-lg font-bold tracking-tight text-ink">
+          <p className="text-lg font-bold tracking-tight text-ink">
             {!isRoom && (
-              <span className="mr-1 text-[11px] font-medium uppercase text-ink-muted">
+              <span className="mr-1 text-xs font-medium text-ink-muted">
                 {c.maxPrefix}
               </span>
             )}
@@ -142,7 +138,7 @@ export function ListingRow({
           {chips.map((chip) => (
             <span
               key={chip}
-              className="border border-rule bg-surface px-2 py-0.5 font-mono text-[11px] font-medium text-ink"
+              className="border border-rule bg-surface px-2 py-0.5 text-xs font-medium text-ink"
             >
               {chip}
             </span>
@@ -169,7 +165,7 @@ export function ListingRow({
             </span>
           )}
           {listing.refNo !== undefined && (
-            <span className="font-mono">
+            <span className="">
               {s.ref} #{listing.refNo}
             </span>
           )}

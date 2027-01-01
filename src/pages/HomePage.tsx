@@ -159,7 +159,7 @@ export function HomePage({
                   />
                   {item.label}
                   {item.count !== undefined && (
-                    <span className="font-mono text-[11px] font-medium">
+                    <span className="text-xs font-medium">
                       {item.count}
                     </span>
                   )}
@@ -239,7 +239,6 @@ export function HomePage({
                   listing={listing}
                   isSaved={savedIds.includes(listing.id)}
                   onToggleSave={onToggleSave}
-                  onSelect={(item) => navigate(`/property/${item.id}`)}
                 />
               ))}
             </div>
@@ -271,24 +270,6 @@ export function HomePage({
           ))}
         </section>
 
-        <section>
-          <h2 className="mb-4 font-display text-2xl font-bold tracking-tight">
-            {s.browseByCity}
-          </h2>
-          <ul className="flex flex-wrap gap-2.5">
-            {CITIES.map((item) => (
-              <li key={item}>
-                <button
-                  type="button"
-                  onClick={() => goTo(searchUrl('rooms', '', item))}
-                  className="h-10 border border-rule-strong bg-canvas px-4 text-sm font-medium hover:border-gorilla hover:bg-gorilla-tint"
-                >
-                  {item}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
       </div>
     </>
   )

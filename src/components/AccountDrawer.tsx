@@ -58,6 +58,7 @@ interface AccountDrawerProps {
   lang: Language
   unreadCount: number
   onUnreadChanged: () => void
+  onSignOut: () => void
   onProfileSaved: (profile: UserProfile) => void
   onClose: () => void
   onListingsChanged: () => void
@@ -73,6 +74,7 @@ export function AccountDrawer({
   lang,
   unreadCount,
   onUnreadChanged,
+  onSignOut,
   onProfileSaved,
   onClose,
   onListingsChanged,
@@ -97,6 +99,7 @@ export function AccountDrawer({
   const [editBills, setEditBills] = useState(false)
   const [editDate, setEditDate] = useState('')
   const [editPhone, setEditPhone] = useState('')
+  const [editEmail, setEditEmail] = useState('')
   const [editHousehold, setEditHousehold] =
     useState<HouseholdDetails>(EMPTY_HOUSEHOLD)
   const [savingEdit, setSavingEdit] = useState(false)
@@ -197,6 +200,7 @@ export function AccountDrawer({
     setEditBills(item.billsIncluded)
     setEditDate(item.availableFrom)
     setEditPhone(item.contactPhone)
+    setEditEmail(item.contactEmail ?? '')
     setEditHousehold(item.household)
   }
 
@@ -215,6 +219,7 @@ export function AccountDrawer({
         billsIncluded: editBills,
         availableFrom: editDate,
         contactPhone: editPhone.trim(),
+        contactEmail: editEmail.trim() || null,
         isActive: item.isActive,
         household: editHousehold,
       })
@@ -278,7 +283,6 @@ export function AccountDrawer({
         listingId: activeConversation.listingId,
         senderId: userId,
         receiverId: activeConversation.otherUserId,
-        senderContact: profile?.phone || userEmail || 'member',
         body: replyText.trim(),
       })
       setReplyText('')
@@ -311,7 +315,7 @@ export function AccountDrawer({
               className="h-10 w-10 text-sm"
             />
             <div className="min-w-0">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-gorilla-lavender">
+              <p className="text-xs font-semibold text-gorilla-lavender">
                 {t.title}
               </p>
               <h2
@@ -323,6 +327,13 @@ export function AccountDrawer({
             </div>
           </div>
 
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="ml-auto mr-2 h-10 shrink-0 px-3 text-sm font-semibold text-white underline-offset-4 hover:underline"
+          >
+            {COPY[lang].nav.signOut}
+          </button>
           <button
             type="button"
             onClick={onClose}
@@ -338,7 +349,7 @@ export function AccountDrawer({
           <button
             type="button"
             onClick={() => setTab('listings')}
-            className={`flex h-11 items-center justify-center gap-2 text-xs font-bold uppercase tracking-wider transition-colors ${
+            className={`flex h-11 items-center justify-center gap-2 text-sm font-bold transition-colors ${
               tab === 'listings'
                 ? 'bg-gorilla text-white'
                 : 'text-ink hover:bg-white'
@@ -350,7 +361,7 @@ export function AccountDrawer({
           <button
             type="button"
             onClick={() => setTab('searches')}
-            className={`flex h-11 items-center justify-center gap-2 border-l border-rule-strong text-xs font-bold uppercase tracking-wider transition-colors ${
+            className={`flex h-11 items-center justify-center gap-2 border-l border-rule-strong text-sm font-bold transition-colors ${
               tab === 'searches'
                 ? 'bg-gorilla text-white'
                 : 'text-ink hover:bg-white'
@@ -362,7 +373,7 @@ export function AccountDrawer({
           <button
             type="button"
             onClick={() => setTab('inbox')}
-            className={`flex h-11 items-center justify-center gap-2 border-l border-rule-strong text-xs font-bold uppercase tracking-wider transition-colors ${
+            className={`flex h-11 items-center justify-center gap-2 border-l border-rule-strong text-sm font-bold transition-colors ${
               tab === 'inbox'
                 ? 'bg-gorilla text-white'
                 : 'text-ink hover:bg-white'
@@ -371,7 +382,7 @@ export function AccountDrawer({
             <Inbox className="hidden h-3.5 w-3.5 sm:block" />
             <span>{t.tabInbox}</span>
             {unreadCount > 0 && (
-              <span className="bg-gorilla-plum px-1.5 font-mono text-[11px] text-white">
+              <span className="bg-gorilla-plum px-1.5 text-xs text-white">
                 {unreadCount}
               </span>
             )}
@@ -379,7 +390,7 @@ export function AccountDrawer({
           <button
             type="button"
             onClick={() => setTab('profile')}
-            className={`flex h-11 items-center justify-center gap-2 border-l border-rule-strong text-xs font-bold uppercase tracking-wider transition-colors ${
+            className={`flex h-11 items-center justify-center gap-2 border-l border-rule-strong text-sm font-bold transition-colors ${
               tab === 'profile'
                 ? 'bg-gorilla text-white'
                 : 'text-ink hover:bg-white'
@@ -414,7 +425,7 @@ export function AccountDrawer({
               )}
 
               {listingsLoading ? (
-                <div className="flex items-center justify-center gap-2 py-16 font-mono text-xs text-ink-muted">
+                <div className="flex items-center justify-center gap-2 py-16 text-xs text-ink-muted">
                   <Loader2 className="h-4 w-4 animate-spin text-gorilla" />
                   {t.loading}
                 </div>
@@ -441,62 +452,86 @@ export function AccountDrawer({
                     >
                       {isEditing ? (
                         <div className="space-y-3">
-                          <input
-                            type="text"
-                            value={editTitle}
-                            onChange={(e) => setEditTitle(e.target.value)}
-                            className="h-9 w-full border border-rule-strong bg-canvas px-3 text-sm font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-gorilla"
-                          />
-                          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                          <label className="block text-sm font-semibold text-ink">
+                            {COPY[lang].post.headline}
                             <input
-                              type="number"
-                              min={10_000}
-                              step={5_000}
-                              value={editPrice}
-                              onChange={(e) => setEditPrice(e.target.value)}
-                              className="h-9 border border-rule-strong bg-canvas px-3 font-mono text-xs text-ink focus:outline-none focus:ring-2 focus:ring-gorilla"
-                              placeholder="Price RWF"
+                              type="text"
+                              value={editTitle}
+                              onChange={(e) => setEditTitle(e.target.value)}
+                              className="mt-1 h-10 w-full border border-rule-strong bg-canvas px-3 text-sm font-normal text-ink focus:outline-none focus:ring-2 focus:ring-gorilla"
                             />
-                            <input
-                              type="number"
-                              min={0}
-                              step={5_000}
-                              value={editDeposit}
-                              onChange={(e) => setEditDeposit(e.target.value)}
-                              className="h-9 border border-rule-strong bg-canvas px-3 font-mono text-xs text-ink focus:outline-none focus:ring-2 focus:ring-gorilla"
-                              placeholder="Deposit RWF"
-                            />
-                            <select
-                              value={editBilling}
-                              onChange={(e) =>
-                                setEditBilling(e.target.value as BillingPeriod)
-                              }
-                              className="h-9 border border-rule-strong bg-canvas px-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-gorilla"
-                            >
-                              <option value="month">
-                                {COPY[lang].post.billingMonth}
-                              </option>
-                              <option value="night">
-                                {COPY[lang].post.billingNight}
-                              </option>
-                            </select>
-                          </div>
-                          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                            <input
-                              type="date"
-                              value={editDate}
-                              onChange={(e) => setEditDate(e.target.value)}
-                              className="h-9 border border-rule-strong bg-canvas px-3 font-mono text-xs text-ink focus:outline-none focus:ring-2 focus:ring-gorilla"
-                            />
-                            <input
-                              type="tel"
-                              value={editPhone}
-                              onChange={(e) => setEditPhone(e.target.value)}
-                              className="h-9 border border-rule-strong bg-canvas px-3 font-mono text-xs text-ink focus:outline-none focus:ring-2 focus:ring-gorilla"
-                            />
+                          </label>
+                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <label className="block text-sm font-semibold text-ink">
+                              {item.listingKind === 'available'
+                                ? COPY[lang].post.priceAvailable
+                                : COPY[lang].post.priceWanted}{' '}
+                              (RWF)
+                              <input
+                                type="number"
+                                min={10_000}
+                                step={5_000}
+                                value={editPrice}
+                                onChange={(e) => setEditPrice(e.target.value)}
+                                className="mt-1 h-10 w-full border border-rule-strong bg-canvas px-3 text-sm font-normal text-ink focus:outline-none focus:ring-2 focus:ring-gorilla"
+                              />
+                            </label>
+                            <label className="block text-sm font-semibold text-ink">
+                              {COPY[lang].post.billingPeriod}
+                              <select
+                                value={editBilling}
+                                onChange={(e) => setEditBilling(e.target.value as BillingPeriod)}
+                                className="mt-1 h-10 w-full border border-rule-strong bg-canvas px-3 text-sm font-normal text-ink focus:outline-none focus:ring-2 focus:ring-gorilla"
+                              >
+                                <option value="month">{COPY[lang].post.billingMonth}</option>
+                                <option value="night">{COPY[lang].post.billingNight}</option>
+                              </select>
+                            </label>
+                            {item.listingKind === 'available' && (
+                              <label className="block text-sm font-semibold text-ink">
+                                {COPY[lang].post.deposit}
+                                <input
+                                  type="number"
+                                  min={0}
+                                  step={5_000}
+                                  value={editDeposit}
+                                  onChange={(e) => setEditDeposit(e.target.value)}
+                                  className="mt-1 h-10 w-full border border-rule-strong bg-canvas px-3 text-sm font-normal text-ink focus:outline-none focus:ring-2 focus:ring-gorilla"
+                                />
+                              </label>
+                            )}
+                            <label className="block text-sm font-semibold text-ink">
+                              {item.listingKind === 'available'
+                                ? COPY[lang].post.availableFrom
+                                : COPY[lang].post.targetMoveIn}
+                              <input
+                                type="date"
+                                value={editDate}
+                                onChange={(e) => setEditDate(e.target.value)}
+                                className="mt-1 h-10 w-full border border-rule-strong bg-canvas px-3 text-sm font-normal text-ink focus:outline-none focus:ring-2 focus:ring-gorilla"
+                              />
+                            </label>
+                            <label className="block text-sm font-semibold text-ink">
+                              {COPY[lang].post.phone}
+                              <input
+                                type="tel"
+                                value={editPhone}
+                                onChange={(e) => setEditPhone(e.target.value)}
+                                className="mt-1 h-10 w-full border border-rule-strong bg-canvas px-3 text-sm font-normal text-ink focus:outline-none focus:ring-2 focus:ring-gorilla"
+                              />
+                            </label>
+                            <label className="block text-sm font-semibold text-ink">
+                              {COPY[lang].post.email}
+                              <input
+                                type="email"
+                                value={editEmail}
+                                onChange={(e) => setEditEmail(e.target.value)}
+                                className="mt-1 h-10 w-full border border-rule-strong bg-canvas px-3 text-sm font-normal text-ink focus:outline-none focus:ring-2 focus:ring-gorilla"
+                              />
+                            </label>
                           </div>
                           <div className="flex flex-wrap gap-2">
-                            <label className="flex cursor-pointer items-center gap-1.5 border border-rule-strong bg-gorilla-tint px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink">
+                            <label className="flex cursor-pointer items-center gap-1.5 border border-rule-strong bg-gorilla-tint px-2.5 py-1.5 text-xs font-semibold text-ink">
                               <input
                                 type="checkbox"
                                 checked={editFurnished}
@@ -505,7 +540,7 @@ export function AccountDrawer({
                               />
                               {COPY[lang].card.furnished}
                             </label>
-                            <label className="flex cursor-pointer items-center gap-1.5 border border-rule-strong bg-gorilla-tint px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink">
+                            <label className="flex cursor-pointer items-center gap-1.5 border border-rule-strong bg-gorilla-tint px-2.5 py-1.5 text-xs font-semibold text-ink">
                               <input
                                 type="checkbox"
                                 checked={editBills}
@@ -515,12 +550,15 @@ export function AccountDrawer({
                               {COPY[lang].card.billsIncl}
                             </label>
                           </div>
-                          <textarea
-                            rows={2}
-                            value={editDescription}
-                            onChange={(e) => setEditDescription(e.target.value)}
-                            className="w-full resize-none border border-rule-strong bg-canvas p-2.5 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-gorilla"
-                          />
+                          <label className="block text-sm font-semibold text-ink">
+                            {COPY[lang].post.description}
+                            <textarea
+                              rows={4}
+                              value={editDescription}
+                              onChange={(e) => setEditDescription(e.target.value)}
+                              className="mt-1 w-full resize-y border border-rule-strong bg-canvas p-3 text-sm font-normal text-ink focus:outline-none focus:ring-2 focus:ring-gorilla"
+                            />
+                          </label>
                           <HouseholdFields
                             idPrefix={`edit-${item.id}`}
                             lang={lang}
@@ -533,7 +571,7 @@ export function AccountDrawer({
                               type="button"
                               disabled={savingEdit}
                               onClick={() => setEditingId(null)}
-                              className="h-8 border border-rule-strong bg-canvas px-3 text-[11px] font-bold uppercase tracking-wider text-ink hover:bg-surface"
+                              className="h-8 border border-rule-strong bg-canvas px-3 text-xs font-bold text-ink hover:bg-surface"
                             >
                               {t.cancel}
                             </button>
@@ -541,7 +579,7 @@ export function AccountDrawer({
                               type="button"
                               disabled={savingEdit}
                               onClick={() => void handleSaveEdit(item)}
-                              className="inline-flex h-8 items-center gap-1.5 border border-gorilla bg-gorilla px-3.5 text-[11px] font-bold uppercase tracking-wider text-white hover:bg-gorilla-hover disabled:opacity-60"
+                              className="inline-flex h-8 items-center gap-1.5 border border-gorilla bg-gorilla px-3.5 text-xs font-bold text-white hover:bg-gorilla-hover disabled:opacity-60"
                             >
                               {savingEdit && (
                                 <Loader2 className="h-3 w-3 animate-spin" />
@@ -553,11 +591,11 @@ export function AccountDrawer({
                       ) : (
                         <>
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="border border-gorilla-hover/35 bg-gorilla-tint px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-gorilla-hover">
+                            <span className="border border-gorilla-hover/35 bg-gorilla-tint px-2 py-0.5 text-xs font-semibold text-gorilla-hover">
                               {translatePropertyType(item.propertyType, lang)}
                             </span>
                             <span
-                              className={`border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${
+                              className={`border px-2 py-0.5 text-xs font-semibold ${
                                 item.isActive
                                   ? 'border-gorilla bg-gorilla text-white'
                                   : 'border-rule-strong bg-surface text-ink-muted'
@@ -570,7 +608,7 @@ export function AccountDrawer({
                           <h3 className="mt-2 font-display text-base font-bold text-ink">
                             {item.title}
                           </h3>
-                          <p className="mt-0.5 font-mono text-xs text-ink-muted">
+                          <p className="mt-0.5 text-xs text-ink-muted">
                             {item.city} · {item.neighborhood} ·{' '}
                             <strong className="text-ink">
                               {formatRWF(item.priceRwf)}
@@ -582,9 +620,9 @@ export function AccountDrawer({
                             <Link
                               to={`/property/${item.id}`}
                               onClick={onClose}
-                              className="inline-flex h-8 items-center gap-1 border border-gorilla bg-gorilla-tint px-2.5 text-[11px] font-semibold uppercase tracking-wider text-gorilla-hover hover:bg-gorilla hover:text-white"
+                              className="inline-flex h-8 items-center gap-1 border border-gorilla bg-gorilla-tint px-2.5 text-xs font-semibold text-gorilla-hover hover:bg-gorilla hover:text-white"
                             >
-                              {COPY[lang].card.inspect}
+                              {COPY[lang].search.open}
                               <ArrowUpRight className="h-3 w-3" />
                             </Link>
 
@@ -592,7 +630,7 @@ export function AccountDrawer({
                               type="button"
                               disabled={isBusy}
                               onClick={() => startEdit(item)}
-                              className="inline-flex h-8 items-center gap-1.5 border border-rule-strong bg-canvas px-2.5 text-[11px] font-semibold uppercase tracking-wider text-ink hover:bg-gorilla-tint"
+                              className="inline-flex h-8 items-center gap-1.5 border border-rule-strong bg-canvas px-2.5 text-xs font-semibold text-ink hover:bg-gorilla-tint"
                             >
                               <Pencil className="h-3 w-3" />
                               {t.edit}
@@ -602,7 +640,7 @@ export function AccountDrawer({
                               type="button"
                               disabled={isBusy}
                               onClick={() => void handleToggleActive(item)}
-                              className="inline-flex h-8 items-center gap-1.5 border border-rule-strong bg-canvas px-2.5 text-[11px] font-semibold uppercase tracking-wider text-ink hover:bg-gorilla-tint disabled:opacity-60"
+                              className="inline-flex h-8 items-center gap-1.5 border border-rule-strong bg-canvas px-2.5 text-xs font-semibold text-ink hover:bg-gorilla-tint disabled:opacity-60"
                             >
                               {item.isActive ? (
                                 <EyeOff className="h-3 w-3" />
@@ -618,7 +656,7 @@ export function AccountDrawer({
                                   type="button"
                                   disabled={isBusy}
                                   onClick={() => setConfirmDeleteId(null)}
-                                  className="h-8 border border-rule-strong bg-canvas px-2.5 text-[11px] font-semibold uppercase tracking-wider text-ink"
+                                  className="h-8 border border-rule-strong bg-canvas px-2.5 text-xs font-semibold text-ink"
                                 >
                                   {t.cancel}
                                 </button>
@@ -626,7 +664,7 @@ export function AccountDrawer({
                                   type="button"
                                   disabled={isBusy}
                                   onClick={() => void handleDelete(item.id)}
-                                  className="inline-flex h-8 items-center gap-1 border border-ink bg-ink px-2.5 text-[11px] font-bold uppercase tracking-wider text-white hover:bg-gorilla"
+                                  className="inline-flex h-8 items-center gap-1 border border-ink bg-ink px-2.5 text-xs font-bold text-white hover:bg-gorilla"
                                 >
                                   {isBusy && (
                                     <Loader2 className="h-3 w-3 animate-spin" />
@@ -639,7 +677,7 @@ export function AccountDrawer({
                                 type="button"
                                 disabled={isBusy}
                                 onClick={() => setConfirmDeleteId(item.id)}
-                                className="ml-auto inline-flex h-8 items-center gap-1 border border-rule px-2.5 text-[11px] font-semibold uppercase tracking-wider text-ink-muted hover:border-ink hover:text-ink"
+                                className="ml-auto inline-flex h-8 items-center gap-1 border border-rule px-2.5 text-xs font-semibold text-ink-muted hover:border-ink hover:text-ink"
                               >
                                 <Trash2 className="h-3 w-3" />
                                 {t.deleteBtn}
@@ -664,7 +702,7 @@ export function AccountDrawer({
               )}
 
               {inboxLoading ? (
-                <div className="flex items-center justify-center gap-2 py-16 font-mono text-xs text-ink-muted">
+                <div className="flex items-center justify-center gap-2 py-16 text-xs text-ink-muted">
                   <Loader2 className="h-4 w-4 animate-spin text-gorilla" />
                   {t.loading}
                 </div>
@@ -676,7 +714,7 @@ export function AccountDrawer({
                       <button
                         type="button"
                         onClick={() => setActiveConvKey(null)}
-                        className="mb-1 inline-flex items-center gap-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-gorilla hover:underline"
+                        className="mb-1 inline-flex items-center gap-1 text-xs font-semibold text-gorilla hover:underline"
                       >
                         <ArrowLeft className="h-3 w-3" />
                         {t.backToThreads}
@@ -684,7 +722,7 @@ export function AccountDrawer({
                       <p className="truncate font-display text-sm font-bold text-ink">
                         {activeConversation.otherUserName}
                       </p>
-                      <p className="truncate font-mono text-[10px] text-ink-muted">
+                      <p className="truncate text-xs text-ink-muted">
                         {activeConversation.listingTitle}
                       </p>
                     </div>
@@ -708,7 +746,7 @@ export function AccountDrawer({
                           >
                             <p>{msg.body}</p>
                           </div>
-                          <span className="mt-1 font-mono text-[10px] text-ink-subtle">
+                          <span className="mt-1 text-xs text-ink-subtle">
                             {isMine ? t.you : activeConversation.otherUserName} ·{' '}
                             {translateRelativePosted(msg.createdAt, lang)}
                             {msg.id === lastMessage?.id &&
@@ -736,7 +774,7 @@ export function AccountDrawer({
                     <button
                       type="submit"
                       disabled={sendingReply || !replyText.trim()}
-                      className="inline-flex h-10 shrink-0 items-center gap-1.5 border border-gorilla bg-gorilla px-4 text-xs font-bold uppercase tracking-wider text-white hover:bg-gorilla-hover disabled:opacity-60"
+                      className="inline-flex h-10 shrink-0 items-center gap-1.5 border border-gorilla bg-gorilla px-4 text-sm font-bold text-white hover:bg-gorilla-hover disabled:opacity-60"
                     >
                       {sendingReply ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -778,7 +816,7 @@ export function AccountDrawer({
                             <p className="truncate font-display text-sm font-bold text-ink">
                               {conv.otherUserName}
                             </p>
-                            <p className="truncate font-mono text-[10px] font-semibold uppercase tracking-wider text-gorilla-hover">
+                            <p className="truncate text-xs font-semibold text-gorilla-hover">
                               {conv.listingTitle}
                             </p>
                             {last && (
@@ -791,11 +829,11 @@ export function AccountDrawer({
                         </div>
 
                         <div className="flex shrink-0 flex-col items-end gap-1">
-                          <span className="font-mono text-[10px] text-ink-subtle">
+                          <span className="text-xs text-ink-subtle">
                             {translateRelativePosted(conv.lastMessageAt, lang)}
                           </span>
                           {conv.unreadCount > 0 && (
-                            <span className="bg-gorilla px-1.5 py-0.5 text-[11px] font-semibold text-white">
+                            <span className="bg-gorilla px-1.5 py-0.5 text-xs font-semibold text-white">
                               {conv.unreadCount} {COPY[lang].messages.unread}
                             </span>
                           )}

@@ -27,6 +27,7 @@ export interface ListingRow {
   available_from: string
   is_active: boolean | null
   contact_phone: string
+  contact_email?: string | null
   images: string[] | null
   amenities?: string[] | null
   created_at?: string | null
@@ -146,6 +147,7 @@ export function mapListingRow(
     availableFrom: row.available_from,
     isActive: row.is_active ?? true,
     contactPhone: row.contact_phone ?? '',
+    contactEmail: row.contact_email ?? undefined,
     images: Array.isArray(row.images) ? row.images.filter(Boolean) : [],
     amenities: Array.isArray(row.amenities) ? row.amenities.filter(Boolean) : [],
     createdAt: row.created_at ?? new Date().toISOString(),

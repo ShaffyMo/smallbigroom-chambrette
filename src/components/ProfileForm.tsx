@@ -222,7 +222,7 @@ export function ProfileForm({
             placeholder={t.bioPh}
             className={`resize-y py-2.5 ${FIELD_CLASS}`}
           />
-          <p className="mt-1 text-right font-mono text-[11px] text-ink-muted">
+          <p className="mt-1 text-right text-xs text-ink-muted">
             {bio.length}/500
           </p>
         </div>

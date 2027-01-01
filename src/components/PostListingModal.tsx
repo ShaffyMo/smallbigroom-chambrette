@@ -1,4 +1,4 @@
-import { AlertCircle, ImagePlus, Loader2, Upload, X } from 'lucide-react'
+import { AlertCircle, ChevronDown, ImagePlus, Loader2, Upload, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import {
   CITIES,
@@ -55,14 +55,13 @@ export function PostListingModal({
   onSubmit,
 }: PostListingModalProps) {
   const t = COPY[lang].post
-  const h = COPY[lang].hero
   const [listingKind, setListingKind] = useState<ListingKind>(defaultKind)
   const [propertyType, setPropertyType] = useState<PropertyType>('Apartments')
   const [billingPeriod, setBillingPeriod] = useState<BillingPeriod>('month')
   const [title, setTitle] = useState('')
   const [city, setCity] = useState<string>(CITIES[0])
   const [neighborhood, setNeighborhood] = useState('')
-  const [priceRwf, setPriceRwf] = useState('450000')
+  const [priceRwf, setPriceRwf] = useState('')
   const [depositRwf, setDepositRwf] = useState('')
   const [furnished, setFurnished] = useState(true)
   const [billsIncluded, setBillsIncluded] = useState(false)
@@ -70,9 +69,9 @@ export function PostListingModal({
     new Date().toISOString().slice(0, 10),
   )
   const [contactName, setContactName] = useState(profile?.fullName ?? '')
-  const [contactPhone, setContactPhone] = useState(profile?.phone || '+250 788 ')
-  const [imagesRaw, setImagesRaw] = useState('')
+  const [contactPhone, setContactPhone] = useState(profile?.phone || '+250 ')
   const [selectedAmenities, setSelectedAmenities] = useState<string[]>([])
+  const [contactEmail, setContactEmail] = useState('')
   const [description, setDescription] = useState('')
   const [household, setHousehold] = useState<HouseholdDetails>(EMPTY_HOUSEHOLD)
 
@@ -109,6 +108,8 @@ export function PostListingModal({
 
   if (!isOpen) return null
 
+  const isRoom = listingKind === 'available'
+  const hasProfileName = Boolean(profile?.fullName.trim())
   const neighborhoodSuggestions = RWANDA_LOCATIONS[city] ?? []
   const remainingSlots = MAX_PHOTOS - pendingPhotos.length
 
@@ -196,18 +197,13 @@ export function PostListingModal({
     setSubmitError(null)
     setUploadNotice(null)
 
-    const parsedPrice = Math.max(10_000, Number(priceRwf) || 250_000)
     const parsedDeposit =
-      depositRwf.trim() === '' ? null : Math.max(0, Number(depositRwf) || 0)
-    const pastedUrls = imagesRaw
-      .split(/[\n,]/)
-      .map((url) => url.trim())
-      .filter((url) => url.startsWith('http://') || url.startsWith('https://'))
+      !isRoom || depositRwf.trim() === '' ? null : Math.max(0, Number(depositRwf) || 0)
 
     setSubmitting(true)
     try {
       let uploadedUrls: string[] = []
-      if (pendingPhotos.length > 0) {
+      if (isRoom && pendingPhotos.length > 0) {
         if (!ownerId) {
           throw new Error(COPY[lang].auth.needPost)
         }
@@ -218,8 +214,6 @@ export function PostListingModal({
         )
       }
 
-      const combinedImages = [...new Set([...uploadedUrls, ...pastedUrls])]
-
       setStatusLabel(t.publishing)
       const payload: NewListingInput = {
         listingKind,
@@ -228,17 +222,19 @@ export function PostListingModal({
         description: description.trim(),
         city,
         neighborhood: neighborhood.trim(),
-        priceRwf: parsedPrice,
+        priceRwf: Number(priceRwf),
         billingPeriod,
         depositRwf: parsedDeposit,
         billsIncluded,
         furnished,
         availableFrom,
         contactPhone: contactPhone.trim(),
-        images: combinedImages,
-        amenities: selectedAmenities,
+        contactEmail: contactEmail.trim() || null,
+        images: uploadedUrls,
+        amenities: isRoom ? selectedAmenities : [],
         household,
-        contactName: contactName.trim() || undefined,
+        // Only for members whose profile has no name yet
+        contactName: hasProfileName ? undefined : contactName.trim(),
       }
 
       await onSubmit(payload)
@@ -269,14 +265,11 @@ export function PostListingModal({
       >
         <div className="flex items-center justify-between border-b border-rule-strong bg-gorilla-plum px-6 py-4 text-white">
           <div>
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-gorilla-lavender">
-              smallbigroom-chambrette.com · Rwanda
-            </p>
             <h2
               id="post-modal-title"
               className="mt-0.5 font-display text-xl font-bold tracking-tight"
             >
-              {listingKind === 'available' ? t.titleAvailable : t.titleWanted}
+              {t.title}
             </h2>
           </div>
           <button
@@ -294,32 +287,32 @@ export function PostListingModal({
             <button
               type="button"
               onClick={() => handleKindChange('available')}
-              className={`h-11 px-2 text-xs font-bold uppercase tracking-wider transition-colors ${
+              className={`h-11 px-2 text-sm font-bold transition-colors ${
                 listingKind === 'available'
                   ? 'bg-gorilla text-white'
                   : 'bg-canvas text-ink hover:bg-gorilla-tint'
               }`}
             >
-              {h.tabAvailable}
+              {t.kindAvailable}
             </button>
             <button
               type="button"
               onClick={() => handleKindChange('wanted')}
-              className={`h-11 border-l border-ink px-2 text-xs font-bold uppercase tracking-wider transition-colors ${
+              className={`h-11 border-l border-ink px-2 text-sm font-bold transition-colors ${
                 listingKind === 'wanted'
                   ? 'bg-gorilla text-white'
                   : 'bg-canvas text-ink hover:bg-gorilla-tint'
               }`}
             >
-              {h.tabWanted}
+              {t.kindWanted}
             </button>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
+            <div className="sm:col-span-2">
               <label
                 htmlFor="post-property-type"
-                className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted"
+                className="mb-1 block text-sm font-semibold text-ink"
               >
                 {t.propertyType} *
               </label>
@@ -340,28 +333,10 @@ export function PostListingModal({
               </select>
             </div>
 
-            <div>
-              <label
-                htmlFor="post-billing"
-                className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted"
-              >
-                {t.billingPeriod} *
-              </label>
-              <select
-                id="post-billing"
-                value={billingPeriod}
-                onChange={(e) => setBillingPeriod(e.target.value as BillingPeriod)}
-                className="h-10 w-full border border-rule-strong bg-canvas px-3 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-gorilla"
-              >
-                <option value="month">{t.billingMonth}</option>
-                <option value="night">{t.billingNight}</option>
-              </select>
-            </div>
-
             <div className="sm:col-span-2">
               <label
                 htmlFor="post-title"
-                className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted"
+                className="mb-1 block text-sm font-semibold text-ink"
               >
                 {t.headline} *
               </label>
@@ -383,7 +358,7 @@ export function PostListingModal({
             <div>
               <label
                 htmlFor="post-city"
-                className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted"
+                className="mb-1 block text-sm font-semibold text-ink"
               >
                 {t.city} *
               </label>
@@ -407,7 +382,7 @@ export function PostListingModal({
             <div>
               <label
                 htmlFor="post-neighborhood"
-                className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted"
+                className="mb-1 block text-sm font-semibold text-ink"
               >
                 {t.neighborhood} *
               </label>
@@ -431,10 +406,9 @@ export function PostListingModal({
             <div>
               <label
                 htmlFor="post-price"
-                className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted"
+                className="mb-1 block text-sm font-semibold text-ink"
               >
-                {listingKind === 'available' ? t.priceAvailable : t.priceWanted} (RWF /{' '}
-                {billingPeriod}) *
+                {listingKind === 'available' ? t.priceAvailable : t.priceWanted} (RWF) *
               </label>
               <input
                 id="post-price"
@@ -444,14 +418,33 @@ export function PostListingModal({
                 step={5_000}
                 value={priceRwf}
                 onChange={(e) => setPriceRwf(e.target.value)}
-                className="h-10 w-full border border-rule-strong bg-canvas px-3 font-mono text-sm text-ink focus:outline-none focus:ring-2 focus:ring-gorilla"
+                className="h-10 w-full border border-rule-strong bg-canvas px-3 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-gorilla"
               />
             </div>
 
             <div>
               <label
+                htmlFor="post-billing"
+                className="mb-1 block text-sm font-semibold text-ink"
+              >
+                {t.billingPeriod} *
+              </label>
+              <select
+                id="post-billing"
+                value={billingPeriod}
+                onChange={(e) => setBillingPeriod(e.target.value as BillingPeriod)}
+                className="h-10 w-full border border-rule-strong bg-canvas px-3 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-gorilla"
+              >
+                <option value="month">{t.billingMonth}</option>
+                <option value="night">{t.billingNight}</option>
+              </select>
+            </div>
+
+            {isRoom && (
+            <div>
+              <label
                 htmlFor="post-deposit"
-                className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted"
+                className="mb-1 block text-sm font-semibold text-ink"
               >
                 {t.deposit}
               </label>
@@ -462,15 +455,15 @@ export function PostListingModal({
                 step={5_000}
                 value={depositRwf}
                 onChange={(e) => setDepositRwf(e.target.value)}
-                placeholder="450000"
-                className="h-10 w-full border border-rule-strong bg-canvas px-3 font-mono text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-2 focus:ring-gorilla"
+                className="h-10 w-full border border-rule-strong bg-canvas px-3 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-2 focus:ring-gorilla"
               />
             </div>
+            )}
 
             <div>
               <label
                 htmlFor="post-date"
-                className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted"
+                className="mb-1 block text-sm font-semibold text-ink"
               >
                 {listingKind === 'available' ? t.availableFrom : t.targetMoveIn} *
               </label>
@@ -480,14 +473,14 @@ export function PostListingModal({
                 required
                 value={availableFrom}
                 onChange={(e) => setAvailableFrom(e.target.value)}
-                className="h-10 w-full border border-rule-strong bg-canvas px-3 font-mono text-sm text-ink focus:outline-none focus:ring-2 focus:ring-gorilla"
+                className="h-10 w-full border border-rule-strong bg-canvas px-3 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-gorilla"
               />
             </div>
 
             <div>
               <label
                 htmlFor="post-phone"
-                className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted"
+                className="mb-1 block text-sm font-semibold text-ink"
               >
                 {t.phone} *
               </label>
@@ -498,29 +491,54 @@ export function PostListingModal({
                 value={contactPhone}
                 onChange={(e) => setContactPhone(e.target.value)}
                 placeholder="+250 788 123 456"
-                className="h-10 w-full border border-rule-strong bg-canvas px-3 font-mono text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-2 focus:ring-gorilla"
+                className="h-10 w-full border border-rule-strong bg-canvas px-3 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-2 focus:ring-gorilla"
               />
             </div>
 
+            <div>
+              <label
+                htmlFor="post-email"
+                className="mb-1 block text-sm font-semibold text-ink"
+              >
+                {t.email}
+              </label>
+              <input
+                id="post-email"
+                type="email"
+                maxLength={254}
+                autoComplete="email"
+                aria-describedby="post-email-hint"
+                value={contactEmail}
+                onChange={(e) => setContactEmail(e.target.value)}
+                className="h-10 w-full border border-rule-strong bg-canvas px-3 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-2 focus:ring-gorilla"
+              />
+              <p id="post-email-hint" className="mt-1 text-xs text-ink-muted">
+                {t.emailHint}
+              </p>
+            </div>
+
+            {!hasProfileName && (
             <div className="sm:col-span-2">
               <label
                 htmlFor="post-name"
-                className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted"
+                className="mb-1 block text-sm font-semibold text-ink"
               >
-                {t.yourName}
+                {t.yourName} *
               </label>
               <input
                 id="post-name"
                 type="text"
+                required
                 value={contactName}
                 onChange={(e) => setContactName(e.target.value)}
                 placeholder="Aline Mukamana"
                 className="h-10 w-full border border-rule-strong bg-canvas px-3 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-2 focus:ring-gorilla"
               />
             </div>
+            )}
 
             <div className="flex flex-wrap gap-3 sm:col-span-2">
-              <label className="flex cursor-pointer items-center gap-2 border border-rule-strong bg-gorilla-tint px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider text-ink hover:bg-surface-hover">
+              <label className="flex cursor-pointer items-center gap-2 border border-rule-strong bg-gorilla-tint px-3.5 py-2.5 text-sm font-semibold text-ink hover:bg-surface-hover">
                 <input
                   type="checkbox"
                   checked={furnished}
@@ -532,7 +550,7 @@ export function PostListingModal({
                   : t.furnishedWanted}
               </label>
 
-              <label className="flex cursor-pointer items-center gap-2 border border-rule-strong bg-gorilla-tint px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider text-ink hover:bg-surface-hover">
+              <label className="flex cursor-pointer items-center gap-2 border border-rule-strong bg-gorilla-tint px-3.5 py-2.5 text-sm font-semibold text-ink hover:bg-surface-hover">
                 <input
                   type="checkbox"
                   checked={billsIncluded}
@@ -546,7 +564,7 @@ export function PostListingModal({
             <div className="sm:col-span-2">
               <label
                 htmlFor="post-desc"
-                className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted"
+                className="mb-1 block text-sm font-semibold text-ink"
               >
                 {t.description} *
               </label>
@@ -563,76 +581,13 @@ export function PostListingModal({
               />
             </div>
 
-            <div className="sm:col-span-2">
-              <HouseholdFields
-                idPrefix="post"
-                lang={lang}
-                kind={listingKind}
-                value={household}
-                onChange={setHousehold}
-              />
-            </div>
-
-            {/* Grouped Amenities multi-select checkbox grid */}
-            <div className="sm:col-span-2">
-              <div className="mb-2 flex items-baseline justify-between gap-2">
-                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
-                  {t.amenitiesLabel}
-                </span>
-                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-gorilla-hover">
-                  {selectedAmenities.length} {t.selectedCount}
-                </span>
-              </div>
-
-              <div className="space-y-4 border border-rule-strong bg-surface/60 p-4">
-                {AMENITY_GROUPS.map((groupKey) => {
-                  const groupItems = AMENITIES.filter(
-                    (item) => item.group === groupKey,
-                  )
-                  return (
-                    <div key={groupKey}>
-                      <p className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-gorilla-hover">
-                        {AMENITY_GROUP_LABELS[groupKey][lang]}
-                      </p>
-                      <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                        {groupItems.map((amenity) => {
-                          const Icon = amenity.icon
-                          const checked = selectedAmenities.includes(amenity.key)
-                          return (
-                            <label
-                              key={amenity.key}
-                              className={`flex cursor-pointer items-center gap-2 border px-2.5 py-2 text-xs font-medium transition-colors ${
-                                checked
-                                  ? 'border-gorilla bg-gorilla text-white'
-                                  : 'border-rule-strong bg-canvas text-ink hover:border-gorilla hover:bg-gorilla-tint'
-                              }`}
-                            >
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={() => toggleAmenity(amenity.key)}
-                                className="sr-only"
-                              />
-                              <Icon className="h-3.5 w-3.5 shrink-0" />
-                              <span className="truncate">
-                                {getAmenityLabel(amenity.key, lang)}
-                              </span>
-                            </label>
-                          )
-                        })}
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-
+            {isRoom && (
             <div className="sm:col-span-2">
               <div className="mb-1.5 flex items-baseline justify-between gap-2">
-                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                <span className="text-xs font-semibold text-ink-muted">
                   {t.photosLabel}
                 </span>
-                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-gorilla-hover">
+                <span className="text-xs font-semibold text-gorilla-hover">
                   {pendingPhotos.length} / {MAX_PHOTOS} {t.photosCount}
                 </span>
               </div>
@@ -704,13 +659,13 @@ export function PostListingModal({
                 <p className="mt-2 text-sm font-semibold text-ink">
                   {remainingSlots <= 0 ? t.dropFull : t.dropTitle}
                 </p>
-                <p className="mt-0.5 font-mono text-[10px] uppercase tracking-wider text-ink-muted">
+                <p className="mt-0.5 text-xs text-ink-muted">
                   {t.dropHint}
                 </p>
               </div>
 
               {uploadNotice && (
-                <p className="mt-2 border-l-2 border-gorilla bg-surface px-3 py-1.5 font-mono text-[11px] text-ink-muted">
+                <p className="mt-2 border-l-2 border-gorilla bg-surface px-3 py-1.5 text-xs text-ink-muted">
                   {uploadNotice}
                 </p>
               )}
@@ -728,7 +683,7 @@ export function PostListingModal({
                         className="h-full w-full object-cover"
                       />
                       {index === 0 && (
-                        <span className="absolute bottom-1 left-1 border border-gorilla-plum bg-gorilla-plum px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-white">
+                        <span className="absolute bottom-1 left-1 border border-gorilla-plum bg-gorilla-plum px-1.5 py-0.5 text-xs font-semibold text-white">
                           {t.cover}
                         </span>
                       )}
@@ -749,23 +704,83 @@ export function PostListingModal({
                 </div>
               )}
             </div>
+            )}
 
-            <div className="sm:col-span-2">
-              <label
-                htmlFor="post-images"
-                className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted"
-              >
-                {t.fallbackUrls}
-              </label>
-              <textarea
-                id="post-images"
-                rows={2}
-                value={imagesRaw}
-                onChange={(e) => setImagesRaw(e.target.value)}
-                placeholder="https://example.com/room-photo.jpg"
-                className="w-full resize-none border border-rule-strong bg-canvas p-3 font-mono text-xs text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-2 focus:ring-gorilla"
+            <details
+              // A mistake inside must be visible, or the form seems stuck
+              onInvalidCapture={(e) => {
+                e.currentTarget.open = true
+              }}
+              className="group border border-rule sm:col-span-2"
+            >
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 hover:bg-gorilla-tint">
+                <span>
+                  <span className="block font-display font-bold text-ink">
+                    {t.moreDetails}
+                  </span>
+                  <span className="text-sm text-ink-muted">{t.moreDetailsHint}</span>
+                </span>
+                <ChevronDown className="h-5 w-5 shrink-0 transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="space-y-5 p-4 pt-0">
+            <div>
+              <HouseholdFields
+                idPrefix="post"
+                lang={lang}
+                kind={listingKind}
+                value={household}
+                onChange={setHousehold}
               />
             </div>
+
+            {isRoom && (
+            <div>
+              <p className="mb-2 font-display font-bold">{t.amenitiesLabel}</p>
+              <div className="space-y-4">
+                {AMENITY_GROUPS.map((groupKey) => {
+                  const groupItems = AMENITIES.filter(
+                    (item) => item.group === groupKey,
+                  )
+                  return (
+                    <div key={groupKey}>
+                      <p className="mb-2 text-xs font-semibold text-gorilla-hover">
+                        {AMENITY_GROUP_LABELS[groupKey][lang]}
+                      </p>
+                      <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                        {groupItems.map((amenity) => {
+                          const Icon = amenity.icon
+                          const checked = selectedAmenities.includes(amenity.key)
+                          return (
+                            <label
+                              key={amenity.key}
+                              className={`flex cursor-pointer items-center gap-2 border px-2.5 py-2 text-xs font-medium transition-colors ${
+                                checked
+                                  ? 'border-gorilla bg-gorilla text-white'
+                                  : 'border-rule-strong bg-canvas text-ink hover:border-gorilla hover:bg-gorilla-tint'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleAmenity(amenity.key)}
+                                className="sr-only"
+                              />
+                              <Icon className="h-3.5 w-3.5 shrink-0" />
+                              <span className="truncate">
+                                {getAmenityLabel(amenity.key, lang)}
+                              </span>
+                            </label>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+            )}
+              </div>
+            </details>
           </div>
 
           {submitError && (
@@ -776,27 +791,24 @@ export function PostListingModal({
           )}
 
           <div className="mt-6 flex flex-col-reverse items-stretch justify-between gap-3 border-t border-rule pt-4 sm:flex-row sm:items-center">
-            <p className="font-mono text-[11px] text-ink-muted">{t.footerHint}</p>
-            <div className="flex gap-2">
+            <div className="flex w-full justify-end gap-2">
               <button
                 type="button"
                 onClick={onClose}
                 disabled={submitting}
-                className="h-10 border border-rule-strong bg-canvas px-4 text-xs font-semibold uppercase tracking-wider text-ink hover:bg-surface disabled:opacity-60"
+                className="h-10 border border-rule-strong bg-canvas px-4 text-sm font-semibold text-ink hover:bg-surface disabled:opacity-60"
               >
                 {t.cancel}
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex h-10 items-center justify-center gap-2 border border-gorilla bg-gorilla px-5 text-xs font-semibold uppercase tracking-wider text-white transition-colors hover:border-gorilla-hover hover:bg-gorilla-hover disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex h-10 items-center justify-center gap-2 border border-gorilla bg-gorilla px-5 text-sm font-semibold text-white transition-colors hover:border-gorilla-hover hover:bg-gorilla-hover disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 {submitting && statusLabel
                   ? statusLabel
-                  : listingKind === 'available'
-                    ? t.publishAvailable
-                    : t.publishWanted}
+                  : t.publish}
               </button>
             </div>
           </div>

@@ -1,7 +1,6 @@
-import { Database, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { useEffect } from 'react'
 import { COPY, type Language } from '../lib/i18n.ts'
-import { isSupabaseConfigured } from '../lib/supabase.ts'
 
 interface HowItWorksModalProps {
   lang: Language
@@ -27,82 +26,57 @@ export function HowItWorksModal({
 
   if (!isOpen) return null
 
+  const steps = [
+    [t.step1Title, t.step1Body],
+    [t.step2Title, t.step2Body],
+    [t.step3Title, t.step3Body],
+  ]
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="info-modal-title"
     >
       <div
-        className="animate-modal-in w-full max-w-lg border-2 border-ink bg-canvas shadow-[8px_8px_0px_#0a0a0a]"
+        className="animate-modal-in max-h-[92vh] w-full max-w-lg overflow-y-auto border-2 border-ink bg-canvas"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-rule-strong px-6 py-4">
+        <div className="flex items-center justify-between gap-3 px-6 pt-5">
           <h2
             id="info-modal-title"
-            className="font-display text-lg font-bold tracking-tight text-ink"
+            className="font-display text-xl font-bold tracking-tight text-ink"
           >
             {t.title}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close modal"
-            className="flex h-8 w-8 items-center justify-center border border-rule-strong text-ink hover:bg-ink hover:text-white"
+            aria-label={t.close}
+            className="flex h-10 w-10 shrink-0 items-center justify-center text-ink hover:bg-surface"
           >
-            <X className="h-4 w-4" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="space-y-4 p-6 text-sm leading-relaxed text-ink">
-          <div className="grid grid-cols-1 gap-3">
-            <div className="border-l-2 border-gorilla pl-4">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-gorilla">
-                {t.step1Title}
-              </p>
-              <p className="mt-0.5">{t.step1Body}</p>
-            </div>
-            <div className="border-l-2 border-gorilla pl-4">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-gorilla">
-                {t.step2Title}
-              </p>
-              <p className="mt-0.5">{t.step2Body}</p>
-            </div>
-            <div className="border-l-2 border-gorilla pl-4">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-gorilla">
-                {t.step3Title}
-              </p>
-              <p className="mt-0.5">{t.step3Body}</p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3 border border-rule-strong bg-surface p-4">
-            <Database className="mt-0.5 h-4 w-4 shrink-0 text-ink" />
-            <div className="text-xs leading-relaxed text-ink-muted">
-              <p className="font-semibold text-ink">
-                {t.dataSource}{' '}
-                {isSupabaseConfigured ? t.connected : t.needsConfig}
-              </p>
-              <p className="mt-1">
-                <code>profiles</code> · <code>listings</code> ·{' '}
-                <code>saved_listings</code> · <code>messages</code> ·{' '}
-                <code>listing-images</code>
-              </p>
-            </div>
-          </div>
-
-          <div className="flex justify-end pt-1">
-            <button
-              type="button"
-              onClick={onClose}
-              className="h-9 border border-gorilla bg-gorilla px-5 text-xs font-semibold uppercase tracking-wider text-white transition-colors hover:border-gorilla-hover hover:bg-gorilla-hover"
-            >
-              {t.gotIt}
-            </button>
-          </div>
-        </div>
+        <ol className="space-y-5 p-6">
+          {steps.map(([title, body], index) => (
+            <li key={title} className="flex gap-4">
+              <span
+                aria-hidden="true"
+                className="flex h-8 w-8 shrink-0 items-center justify-center bg-gorilla font-display font-bold text-white"
+              >
+                {index + 1}
+              </span>
+              <div>
+                <h3 className="font-display font-bold text-ink">{title}</h3>
+                <p className="mt-1 text-sm leading-relaxed text-ink-muted">{body}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
       </div>
     </div>
   )

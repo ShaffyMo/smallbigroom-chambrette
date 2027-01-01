@@ -85,6 +85,8 @@ export interface Listing {
   availableFrom: string
   isActive: boolean
   contactPhone: string
+  /** Public, and only there when the member chose to add it */
+  contactEmail?: string
   images: string[]
   amenities: string[]
   /** ISO timestamp from created_at */
@@ -156,6 +158,7 @@ export interface NewListingInput {
   furnished: boolean
   availableFrom: string
   contactPhone: string
+  contactEmail: string | null
   images: string[]
   amenities: string[]
   household: HouseholdDetails
@@ -167,7 +170,6 @@ export interface NewMessageInput {
   listingId: string
   senderId: string | null
   receiverId: string | null
-  senderContact: string
   body: string
 }
 
@@ -181,6 +183,7 @@ export interface UpdateListingInput {
   billsIncluded: boolean
   availableFrom: string
   contactPhone: string
+  contactEmail: string | null
   isActive: boolean
   household: HouseholdDetails
 }
@@ -190,7 +193,6 @@ export interface InboxMessage {
   listingId: string
   senderId: string | null
   receiverId: string | null
-  senderContact: string
   body: string
   createdAt: string
   isRead: boolean
@@ -202,7 +204,6 @@ export interface InboxConversation {
   listingTitle: string
   otherUserId: string | null
   otherUserName: string
-  otherUserContact: string
   otherUserAvatar?: string
   unreadCount: number
   messages: InboxMessage[]

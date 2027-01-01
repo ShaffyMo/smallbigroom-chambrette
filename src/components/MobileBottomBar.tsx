@@ -40,7 +40,7 @@ export function MobileBottomBar({
           type="button"
           onClick={onBrowse}
           aria-current={browseActive ? 'page' : undefined}
-          className={`flex flex-col items-center justify-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider transition-colors ${
+          className={`flex flex-col items-center justify-center gap-1 text-xs font-bold transition-colors ${
             browseActive
               ? 'bg-gorilla-tint text-gorilla-hover'
               : 'text-ink-muted hover:text-ink'
@@ -54,7 +54,7 @@ export function MobileBottomBar({
           type="button"
           onClick={onSaved}
           aria-pressed={savedActive}
-          className={`relative flex flex-col items-center justify-center gap-1 border-l border-rule font-mono text-[10px] font-bold uppercase tracking-wider transition-colors ${
+          className={`relative flex flex-col items-center justify-center gap-1 border-l border-rule text-xs font-bold transition-colors ${
             savedActive
               ? 'bg-gorilla-tint text-gorilla-hover'
               : 'text-ink-muted hover:text-ink'
@@ -65,7 +65,7 @@ export function MobileBottomBar({
               className={`h-4.5 w-4.5 ${savedActive ? 'fill-current' : ''}`}
             />
             {savedCount > 0 && (
-              <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center bg-gorilla px-1 font-mono text-[9px] font-bold leading-none text-white">
+              <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center bg-gorilla px-1 text-xs font-bold leading-none text-white">
                 {savedCount}
               </span>
             )}
@@ -76,7 +76,7 @@ export function MobileBottomBar({
         <button
           type="button"
           onClick={onPost}
-          className="flex flex-col items-center justify-center gap-1 border-x border-ink bg-gorilla font-mono text-[10px] font-bold uppercase tracking-wider text-white transition-colors active:bg-gorilla-hover"
+          className="flex flex-col items-center justify-center gap-1 border-x border-ink bg-gorilla text-xs font-bold text-white transition-colors active:bg-gorilla-hover"
         >
           <Plus className="h-5 w-5 stroke-[2.5]" />
           <span>{t.post}</span>
@@ -85,7 +85,7 @@ export function MobileBottomBar({
         <button
           type="button"
           onClick={onAccount}
-          className={`flex flex-col items-center justify-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider transition-colors ${
+          className={`flex flex-col items-center justify-center gap-1 text-xs font-bold transition-colors ${
             isSignedIn
               ? 'text-gorilla-plum hover:bg-gorilla-tint'
               : 'text-ink-muted hover:text-ink'
@@ -94,7 +94,7 @@ export function MobileBottomBar({
           <span className="relative inline-flex">
             <User className="h-4.5 w-4.5" />
             {unreadCount > 0 && (
-              <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center bg-gorilla px-1 font-mono text-[9px] font-bold leading-none text-white">
+              <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center bg-gorilla px-1 text-xs font-bold leading-none text-white">
                 <span aria-hidden="true">{unreadCount}</span>
                 <span className="sr-only">
                   {unreadCount} {COPY[lang].messages.unread}

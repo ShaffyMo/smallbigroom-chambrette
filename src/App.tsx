@@ -3,11 +3,12 @@ import { Check } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { AccountDrawer, type DrawerTab } from './components/AccountDrawer.tsx'
-import { AuthModal } from './components/AuthModal.tsx'
+import { AuthModal, type AuthMode } from './components/AuthModal.tsx'
 import { Footer } from './components/Footer.tsx'
 import { HowItWorksModal } from './components/HowItWorksModal.tsx'
 import { MobileBottomBar } from './components/MobileBottomBar.tsx'
 import { Navbar } from './components/Navbar.tsx'
+import { NewPasswordModal } from './components/NewPasswordModal.tsx'
 import { PostListingModal } from './components/PostListingModal.tsx'
 import { MAX_PRICE_LIMIT } from './data/mockListings.ts'
 import {
@@ -42,6 +43,7 @@ import {
   supabaseConfigError,
 } from './lib/supabase.ts'
 import { HomePage } from './pages/HomePage.tsx'
+import { LegalPage } from './pages/LegalPage.tsx'
 import { PropertyDetailPage } from './pages/PropertyDetailPage.tsx'
 import { SearchPage } from './pages/SearchPage.tsx'
 import type {
@@ -53,6 +55,11 @@ import type {
   UserProfile,
 } from './types/listing.ts'
 import { formatRWF } from './utils/format.ts'
+
+// Read before Supabase handles the link and clears it from the address
+const EMAIL_LINK = new URLSearchParams(window.location.hash.slice(1))
+const CAME_TO_RESET = EMAIL_LINK.get('type') === 'recovery'
+const LINK_EXPIRED = EMAIL_LINK.get('error_code') === 'otp_expired'
 
 const DRAWER_TABS: readonly DrawerTab[] = ['listings', 'searches', 'inbox', 'profile']
 
@@ -92,7 +99,13 @@ export default function App() {
   const [authModalState, setAuthModalState] = useState<{
     open: boolean
     reason: string | null
-  }>({ open: false, reason: null })
+    mode: AuthMode
+  }>({
+    open: LINK_EXPIRED,
+    reason: LINK_EXPIRED ? t.auth.linkExpired : null,
+    mode: LINK_EXPIRED ? 'forgot' : 'signin',
+  })
+  const [isChoosingPassword, setIsChoosingPassword] = useState(CAME_TO_RESET)
   const [toast, setToast] = useState<string | null>(null)
 
   useEffect(() => {
@@ -278,7 +291,7 @@ export default function App() {
   }, [activeTab, filters, savedFilterKey, showsListings, user, refreshTick])
 
   const openAuthModal = useCallback((reason: string | null = null) => {
-    setAuthModalState({ open: true, reason })
+    setAuthModalState({ open: true, reason, mode: 'signin' })
   }, [])
 
   const goToSearch = (
@@ -401,11 +414,7 @@ export default function App() {
 
     const { listing: created, detailsSaved } = await insertListing(input, user.id)
     setRefreshTick((tick) => tick + 1)
-    const published =
-      created.listingKind === 'available'
-        ? `${translatePropertyType(created.propertyType, lang)} ${t.toasts.publishedProperty}`
-        : t.toasts.publishedProfile
-    setToast(detailsSaved ? published : t.search.detailsNotSaved)
+    setToast(detailsSaved ? t.toasts.published : t.search.detailsNotSaved)
     navigate(`/property/${created.id}`)
   }
 
@@ -429,8 +438,6 @@ export default function App() {
         onOpenAccountDrawer={() => setIsAccountDrawerOpen(true)}
         onOpenPostModal={() => handleOpenPostModal(activeTab)}
         onOpenAuthModal={() => openAuthModal(null)}
-        onSignOut={() => void handleSignOut()}
-        onOpenInfoModal={() => setIsInfoModalOpen(true)}
         onResetHome={handleResetHome}
       />
 
@@ -495,7 +502,6 @@ export default function App() {
                 key={user?.id ?? 'anon'}
                 lang={lang}
                 currentUserId={user?.id ?? null}
-                profile={effectiveProfile}
                 savedIds={effectiveSavedIds}
                 onToggleSave={(id) => void handleToggleSave(id)}
                 onRequireAuth={(reason) => openAuthModal(reason)}
@@ -504,13 +510,15 @@ export default function App() {
             }
           />
 
+          <Route path="/terms" element={<LegalPage lang={lang} page="terms" />} />
+          <Route path="/privacy" element={<LegalPage lang={lang} page="privacy" />} />
+
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
 
       <Footer
         lang={lang}
-        onChangeLang={setLang}
         onNavigateFilter={(kind, patch) => {
           goToSearch(kind, { ...INITIAL_FILTERS, ...patch })
           window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -543,6 +551,7 @@ export default function App() {
           lang={lang}
           unreadCount={unreadCount}
           onUnreadChanged={refreshUnread}
+          onSignOut={() => void handleSignOut()}
           onProfileSaved={(next) => {
             setProfile(next)
             setRefreshTick((tick) => tick + 1)
@@ -561,12 +570,27 @@ export default function App() {
         lang={lang}
         isOpen={authModalState.open}
         reason={authModalState.reason}
-        onClose={() => setAuthModalState({ open: false, reason: null })}
+        initialMode={authModalState.mode}
+        onClose={() =>
+          setAuthModalState({ open: false, reason: null, mode: 'signin' })
+        }
         onAuthenticated={() => {
           setRefreshTick((tick) => tick + 1)
           setToast(t.toasts.signedIn)
         }}
       />
+
+      {isChoosingPassword && (
+        <NewPasswordModal
+          lang={lang}
+          isReady={user !== null}
+          onClose={() => setIsChoosingPassword(false)}
+          onSaved={() => {
+            setIsChoosingPassword(false)
+            setToast(t.auth.passwordSaved)
+          }}
+        />
+      )}
 
       <HowItWorksModal
         lang={lang}
@@ -600,7 +624,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="animate-toast-in fixed bottom-20 right-4 z-50 flex items-center gap-2 border-2 border-ink bg-ink px-4 py-3 text-xs font-semibold uppercase tracking-wider text-white shadow-[4px_4px_0px_#5b21b6] md:bottom-5 md:right-5"
+          className="animate-toast-in fixed bottom-20 right-4 z-50 flex items-center gap-2 border-2 border-ink bg-ink px-4 py-3 text-sm font-semibold text-white shadow-[4px_4px_0px_#5b21b6] md:bottom-5 md:right-5"
         >
           <Check className="h-3.5 w-3.5 text-[#c4b5fd]" />
           <span>{toast}</span>

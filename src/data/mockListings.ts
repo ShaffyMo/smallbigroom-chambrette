@@ -49,9 +49,7 @@ export const RWANDA_LOCATIONS: Record<string, readonly string[]> = {
 
 export const CITIES = Object.keys(RWANDA_LOCATIONS)
 
-export const MIN_PRICE_LIMIT = 50_000
 export const MAX_PRICE_LIMIT = 3_500_000
-export const PRICE_STEP = 25_000
 
 /** Reference mock listings (not loaded into the live Supabase feed). */
 export const MOCK_LISTINGS: Listing[] = [

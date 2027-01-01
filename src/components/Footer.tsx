@@ -1,12 +1,13 @@
 import { Mail, MessageCircle, ShieldAlert } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { SUPPORT_EMAIL, SUPPORT_WHATSAPP_URL } from '../data/contact.ts'
 import { PROPERTY_TYPES } from '../data/mockListings.ts'
 import { COPY, translatePropertyType, type Language } from '../lib/i18n.ts'
 import type { FilterState, ListingKind } from '../types/listing.ts'
 
 interface FooterProps {
   lang: Language
-  onChangeLang: (lang: Language) => void
   onNavigateFilter: (kind: ListingKind, filterPatch: Partial<FilterState>) => void
   onOpenPostModal: () => void
   onOpenInfoModal: () => void
@@ -27,9 +28,10 @@ const POPULAR_CITIES: Array<{
   { label: 'Nyagatare', city: 'Nyagatare' },
 ]
 
+const YEAR = new Date().getFullYear()
+
 export function Footer({
   lang,
-  onChangeLang,
   onNavigateFilter,
   onOpenPostModal,
   onOpenInfoModal,
@@ -78,7 +80,7 @@ export function Footer({
                 <span className="font-display text-lg font-bold tracking-tight text-white">
                   smallbigroom
                 </span>
-                <span className="mt-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-gorilla-lavender">
+                <span className="mt-0.5 text-xs font-medium text-gorilla-lavender">
                   chambrette.com
                 </span>
               </span>
@@ -88,42 +90,11 @@ export function Footer({
               {t.tagline}
             </p>
 
-            {/* Compact EN | FR toggle */}
-            <div
-              role="group"
-              aria-label="Footer language selector"
-              className="inline-flex h-8 items-stretch border border-white/60 bg-transparent"
-            >
-              <button
-                type="button"
-                onClick={() => onChangeLang('en')}
-                aria-pressed={lang === 'en'}
-                className={`px-2.5 font-mono text-[11px] font-bold uppercase tracking-wider transition-colors ${
-                  lang === 'en'
-                    ? 'bg-white text-gorilla-deep'
-                    : 'text-white hover:bg-white/10'
-                }`}
-              >
-                EN
-              </button>
-              <button
-                type="button"
-                onClick={() => onChangeLang('fr')}
-                aria-pressed={lang === 'fr'}
-                className={`border-l border-white/60 px-2.5 font-mono text-[11px] font-bold uppercase tracking-wider transition-colors ${
-                  lang === 'fr'
-                    ? 'bg-white text-gorilla-deep'
-                    : 'text-white hover:bg-white/10'
-                }`}
-              >
-                FR
-              </button>
-            </div>
           </div>
 
           {/* 2. Browse Column */}
           <div>
-            <h2 className="mb-4 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-gorilla-lavender">
+            <h2 className="mb-4 text-xs font-semibold text-gorilla-lavender">
               {t.browseHeading}
             </h2>
             <ul className="space-y-2.5 text-sm">
@@ -150,7 +121,7 @@ export function Footer({
 
           {/* 3. Popular Cities Column */}
           <div>
-            <h2 className="mb-4 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-gorilla-lavender">
+            <h2 className="mb-4 text-xs font-semibold text-gorilla-lavender">
               {t.citiesHeading}
             </h2>
             <ul className="space-y-2.5 text-sm">
@@ -177,7 +148,7 @@ export function Footer({
 
           {/* 4. Platform & Trust Column */}
           <div>
-            <h2 className="mb-4 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-gorilla-lavender">
+            <h2 className="mb-4 text-xs font-semibold text-gorilla-lavender">
               {t.trustHeading}
             </h2>
             <ul className="space-y-2.5 text-sm">
@@ -224,12 +195,12 @@ export function Footer({
                   </p>
                 )}
               </li>
-              <li className="pt-1.5">
+              <li>
                 <a
-                  href="https://wa.me/250788000000"
+                  href={SUPPORT_WHATSAPP_URL}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 font-mono text-xs text-gorilla-lavender transition-colors hover:text-white"
+                  className="inline-flex items-center gap-1.5 text-gorilla-lavender transition-colors hover:text-white"
                 >
                   <MessageCircle className="h-3.5 w-3.5" />
                   {t.whatsappLabel}
@@ -237,11 +208,11 @@ export function Footer({
               </li>
               <li>
                 <a
-                  href="mailto:hello@smallbigroom-chambrette.com"
-                  className="inline-flex items-center gap-1.5 font-mono text-xs text-gorilla-lavender transition-colors hover:text-white"
+                  href={`mailto:${SUPPORT_EMAIL}`}
+                  className="inline-flex items-center gap-1.5 break-all text-gorilla-lavender transition-colors hover:text-white"
                 >
-                  <Mail className="h-3.5 w-3.5" />
-                  {t.emailLabel}
+                  <Mail className="h-3.5 w-3.5 shrink-0" />
+                  {SUPPORT_EMAIL}
                 </a>
               </li>
             </ul>
@@ -250,32 +221,17 @@ export function Footer({
 
         {/* Bottom legal / brand bar */}
         <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-white/20 pt-6 text-xs text-white/75 sm:flex-row sm:items-center">
-          <p className="font-mono text-[11px]">{t.copyright}</p>
-
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px]">
-            <button
-              type="button"
-              onClick={onOpenInfoModal}
-              className="transition-colors hover:text-white"
-            >
+          <p>
+            © {YEAR} {t.copyright}
+          </p>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <Link to="/terms" className="hover:text-white hover:underline">
               {t.terms}
-            </button>
-            <span aria-hidden="true" className="text-white/40">
-              ·
-            </span>
-            <button
-              type="button"
-              onClick={onOpenInfoModal}
-              className="transition-colors hover:text-white"
-            >
+            </Link>
+            <Link to="/privacy" className="hover:text-white hover:underline">
               {t.privacy}
-            </button>
-            <span aria-hidden="true" className="text-white/40">
-              ·
-            </span>
-            <span className="font-semibold text-gorilla-lavender">
-              {t.venture}
-            </span>
+            </Link>
+            <span className="font-semibold text-gorilla-lavender">{t.venture}</span>
           </div>
         </div>
       </div>

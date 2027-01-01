@@ -69,7 +69,7 @@ export default function ResultsMap({ lang, listings, renderRows }: ResultsMapPro
         icon: L.divIcon({
           className: '',
           iconSize: [36, 36],
-          html: `<span class="flex h-9 w-9 items-center justify-center border-2 border-white font-mono text-sm font-bold text-white shadow ${
+          html: `<span class="flex h-9 w-9 items-center justify-center border-2 border-white text-sm font-bold text-white shadow ${
             group.name === selected ? 'bg-ink' : 'bg-gorilla'
           }">${group.listings.length}</span>`,
         }),
