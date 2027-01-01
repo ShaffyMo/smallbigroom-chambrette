@@ -108,21 +108,25 @@ export function HomePage({
 
   return (
     <>
-      <section className="relative isolate w-full overflow-hidden bg-gorilla-hover text-white">
-        <img
-          src={heroPhoto}
-          alt=""
-          width={1599}
-          height={758}
-          fetchPriority="high"
-          className="absolute inset-x-0 top-0 -z-10 h-[114%] w-full max-w-none object-cover object-[37%_0%] lg:h-full lg:object-[50%_80%]"
-        />
-        {/* Keeps the white text readable: top to bottom on phones, left to right on desktop */}
+      <section className="relative isolate w-full text-white">
+        {/* On phones the photo ends partway down the search box, so that the
+            houses show between the heading and the search */}
         <div
           aria-hidden="true"
-          className="absolute inset-0 -z-10 bg-linear-to-b from-ink/55 from-45% to-transparent to-80% lg:bg-linear-to-r lg:from-ink/60 lg:from-45% lg:to-transparent lg:to-85%"
-        />
-        <div className="mx-auto grid max-w-7xl gap-8 px-4 pb-40 pt-8 sm:px-6 lg:grid-cols-2 lg:items-center lg:gap-14 lg:px-8 lg:py-14">
+          className="absolute inset-x-0 bottom-52 top-0 -z-10 overflow-hidden bg-gorilla-hover lg:bottom-0"
+        >
+          <img
+            src={heroPhoto}
+            alt=""
+            width={1599}
+            height={758}
+            fetchPriority="high"
+            className="h-full w-full object-cover object-[47%_100%] lg:object-[50%_80%]"
+          />
+          {/* Keeps the white text readable */}
+          <div className="absolute inset-0 bg-linear-to-b from-ink/55 from-50% to-transparent to-75% lg:bg-linear-to-r lg:from-ink/60 lg:from-45% lg:to-transparent lg:to-85%" />
+        </div>
+        <div className="mx-auto grid max-w-7xl gap-44 px-4 pt-8 sm:px-6 lg:grid-cols-2 lg:items-center lg:gap-14 lg:px-8 lg:py-14">
           <div>
             <h1 className="font-display text-3xl font-bold leading-[1.08] tracking-tight sm:text-4xl lg:text-[2.85rem]">
               {t.hero.headlineLines.map((line) => (
