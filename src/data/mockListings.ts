@@ -6,8 +6,8 @@ import {
 } from '../types/listing.ts'
 
 export const PROPERTY_TYPES: readonly PropertyType[] = [
-  'SmallBigRooms',
   'Chambrette',
+  'SmallBigRooms',
   'Apartments',
   'Shared accommodation',
   'Flats',

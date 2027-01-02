@@ -21,9 +21,20 @@ export function saveLanguage(lang: Language): void {
   }
 }
 
+// The first two are saved in the database under their original names, so that
+// older ads and saved searches keep working. Visitors only see these labels.
+const PROPERTY_TYPE_EN: Record<PropertyType, string> = {
+  Chambrette: 'Small room / Chambrette',
+  SmallBigRooms: 'Big room',
+  Apartments: 'Apartments',
+  'Shared accommodation': 'Shared accommodation',
+  Flats: 'Flats',
+  Houses: 'Houses',
+}
+
 const PROPERTY_TYPE_FR: Record<PropertyType, string> = {
-  SmallBigRooms: 'SmallBigRooms',
-  Chambrette: 'Chambrette',
+  Chambrette: 'Petite chambre / Chambrette',
+  SmallBigRooms: 'Grande chambre',
   Apartments: 'Appartements',
   'Shared accommodation': 'Colocation',
   Flats: 'Logements',
@@ -34,7 +45,8 @@ export function translatePropertyType(
   type: PropertyType,
   lang: Language,
 ): string {
-  return lang === 'fr' ? PROPERTY_TYPE_FR[type] : type
+  // A type this list does not know is shown as it was saved
+  return (lang === 'fr' ? PROPERTY_TYPE_FR : PROPERTY_TYPE_EN)[type] ?? type
 }
 
 export function translateBillingSuffix(
@@ -99,8 +111,8 @@ export const COPY = {
     hero: {
       eyebrow: 'Rwanda Property & Roommate Directory',
       headlineLines: [
-        'SmallBigRooms',
-        'Chambrette',
+        'Small rooms',
+        'Big rooms',
         'Apartments',
         'Shared accommodation',
         'Flats',
@@ -548,8 +560,8 @@ export const COPY = {
     hero: {
       eyebrow: 'Annuaire Immobilier & Colocation — Rwanda',
       headlineLines: [
-        'SmallBigRooms',
-        'Chambrette',
+        'Petites chambres',
+        'Grandes chambres',
         'Appartements',
         'Colocation',
         'Logements',

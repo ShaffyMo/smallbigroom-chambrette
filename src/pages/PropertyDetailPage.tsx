@@ -283,8 +283,8 @@ export function PropertyDetailPage({
         ? `Bonjour ${listing.contactName}, j’ai vu votre ${translatedType} à ${listing.neighborhood} (${listing.city}) à ${formatRWF(listing.priceRwf)}${translateBillingSuffix(listing.billingPeriod, lang)} sur smallbigroom-chambrette.com : ${shareUrl}`
         : `Bonjour ${listing.contactName}, j’ai vu votre recherche (${translatedType}) à ${listing.city} sur smallbigroom-chambrette.com : ${shareUrl}`
       : isAvailable
-        ? `Hello ${listing.contactName}, I saw your ${listing.propertyType} in ${listing.neighborhood} (${listing.city}) listed for ${formatRWF(listing.priceRwf)}${translateBillingSuffix(listing.billingPeriod, lang)} on smallbigroom-chambrette.com: ${shareUrl}`
-        : `Hello ${listing.contactName}, I saw your ${listing.propertyType} request in ${listing.city} on smallbigroom-chambrette.com: ${shareUrl}`
+        ? `Hello ${listing.contactName}, I saw your ${translatedType} in ${listing.neighborhood} (${listing.city}) listed for ${formatRWF(listing.priceRwf)}${translateBillingSuffix(listing.billingPeriod, lang)} on smallbigroom-chambrette.com: ${shareUrl}`
+        : `Hello ${listing.contactName}, I saw your ${translatedType} request in ${listing.city} on smallbigroom-chambrette.com: ${shareUrl}`
 
   const facts = [
     { label: COPY[lang].filters.typeLabel, value: translatedType },
