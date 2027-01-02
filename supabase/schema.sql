@@ -147,4 +147,6 @@ create policy "Reporters can view their own reports"
 --   supabase/migrations/20261231_trust_messages_profiles.sql
 --   supabase/migrations/20261231_private_phone_numbers.sql
 --   supabase/migrations/20270101_contact_email.sql
+--   supabase/migrations/20270102_ad_approval.sql (see supabase/APPROVAL.md)
+--   supabase/migrations/20270102_admin_email.sql
 -- For email alerts, see supabase/alerts/README.md.

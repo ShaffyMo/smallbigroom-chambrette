@@ -25,6 +25,8 @@ import { supabase, supabaseConfigError } from './supabase.ts'
 
 /** PostgREST's code for writing to a column the table does not have. */
 const UNKNOWN_COLUMN = 'PGRST204'
+/** Postgres' code for filtering on one. */
+const UNDEFINED_COLUMN = '42703'
 
 /** What everyone may read. The phone number is private to the member. */
 const PUBLIC_PROFILE_COLUMNS =
@@ -57,7 +59,7 @@ function assertClient() {
   return supabase
 }
 
-async function fetchProfilesMap(
+export async function fetchProfilesMap(
   ownerIds: string[],
 ): Promise<Map<string, ProfileRow>> {
   const uniqueIds = [...new Set(ownerIds.filter(Boolean))]
@@ -168,6 +170,8 @@ export async function fetchListings(
     .map((row) => mapListingRow(row, profileMap))
     .filter(
       (listing) =>
+        // Owners and admins can also read ads that are not public yet
+        listing.reviewStatus === 'approved' &&
         matchesHousehold(listing, filters) &&
         (reference === null || listing.refNo === reference),
     )
@@ -197,17 +201,21 @@ export async function fetchListingCounts(): Promise<{
 }> {
   const client = assertClient()
 
+  const countActive = async (kind: ListingKind) => {
+    const active = () =>
+      client
+        .from('listings')
+        .select('id', { count: 'exact' })
+        .eq('is_active', true)
+        .eq('listing_kind', kind)
+        .limit(1)
+    const approved = await active().eq('review_status', 'approved')
+    // 20270102_ad_approval.sql has not been run
+    return approved.error?.code === UNDEFINED_COLUMN ? active() : approved
+  }
   const [availableRes, wantedRes] = await Promise.all([
-    client
-      .from('listings')
-      .select('id', { count: 'exact', head: true })
-      .eq('is_active', true)
-      .eq('listing_kind', 'available'),
-    client
-      .from('listings')
-      .select('id', { count: 'exact', head: true })
-      .eq('is_active', true)
-      .eq('listing_kind', 'wanted'),
+    countActive('available'),
+    countActive('wanted'),
   ])
 
   if (availableRes.error) {
@@ -270,7 +278,7 @@ export async function insertListing(
     available_from: input.availableFrom,
     is_active: true,
     contact_phone: input.contactPhone,
-    images: input.images,
+    ...(input.pendingImages.length > 0 && { pending_images: input.pendingImages }),
     amenities: input.amenities,
     ...householdToRow(input.household),
   }
@@ -347,7 +355,8 @@ interface ProfileInput {
   phone: string
   occupation?: string
   bio?: string
-  avatarUrl?: string | null
+  /** A new photo goes through `submitAvatar`, so this can only remove one */
+  avatarUrl?: null
 }
 
 /** Saves a member's profile. Fields left out keep their current value. */
@@ -538,7 +547,8 @@ export async function deleteSavedSearch(id: string): Promise<void> {
 
 /* ───────────── STORAGE (LISTING PHOTOS) ───────────── */
 
-export const LISTING_IMAGES_BUCKET = 'listing-images'
+/** Private. Only an admin can open what is in it. */
+export const REVIEW_BUCKET = 'photo-review'
 
 function buildSafeStoragePath(ownerId: string, file: File, index: number): string {
   const extFromName = file.name.split('.').pop()?.toLowerCase() ?? ''
@@ -567,23 +577,23 @@ function buildSafeStoragePath(ownerId: string, file: File, index: number): strin
 }
 
 /**
- * Uploads image files to the public Supabase Storage bucket `listing-images`
- * and returns their public URLs in order.
+ * Uploads photos to the private bucket, where they wait for an admin, and
+ * returns their paths in order.
  */
-export async function uploadListingImages(
+export async function uploadPhotosForReview(
   files: File[],
   ownerId: string,
 ): Promise<string[]> {
   const client = assertClient()
   if (files.length === 0) return []
 
-  const uploadedUrls: string[] = []
+  const paths: string[] = []
   for (let i = 0; i < files.length; i += 1) {
     const file = files[i]
     const path = buildSafeStoragePath(ownerId, file, i)
 
     const { error: uploadError } = await client.storage
-      .from(LISTING_IMAGES_BUCKET)
+      .from(REVIEW_BUCKET)
       .upload(path, file, {
         cacheControl: '3600',
         contentType: file.type || undefined,
@@ -594,18 +604,36 @@ export async function uploadListingImages(
       throw new Error(`Failed to upload "${file.name}": ${uploadError.message}`)
     }
 
-    const { data: urlData } = client.storage
-      .from(LISTING_IMAGES_BUCKET)
-      .getPublicUrl(path)
-
-    if (!urlData.publicUrl) {
-      throw new Error(`Could not resolve public URL for "${file.name}".`)
-    }
-
-    uploadedUrls.push(urlData.publicUrl)
+    paths.push(path)
   }
 
-  return uploadedUrls
+  return paths
+}
+
+/** Sends in a new profile photo, or withdraws the waiting one. */
+export async function submitAvatar(path: string | null): Promise<void> {
+  const client = assertClient()
+  const { error } = await client.rpc('sbr_submit_avatar', { p_path: path })
+  if (error) {
+    throw new Error(error.message)
+  }
+}
+
+/** Where a member's new profile photo stands, or null when there is none. */
+export async function fetchAvatarReview(
+  userId: string,
+): Promise<'pending' | 'rejected' | null> {
+  const client = assertClient()
+  const { data, error } = await client
+    .from('sbr_avatar_reviews')
+    .select('status')
+    .eq('user_id', userId)
+    .maybeSingle()
+  if (error) {
+    console.warn('[Supabase] Unable to load photo status:', error.message)
+    return null
+  }
+  return data?.status ?? null
 }
 
 /* ───────────── DASHBOARD: MY LISTINGS ───────────── */

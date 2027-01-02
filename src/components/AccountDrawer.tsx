@@ -10,6 +10,7 @@ import {
   Pencil,
   Search,
   Send,
+  ShieldCheck,
   Trash2,
   User,
   X,
@@ -57,6 +58,9 @@ interface AccountDrawerProps {
   profile: UserProfile | null
   lang: Language
   unreadCount: number
+  isAdmin: boolean
+  /** Ads and photos an admin still has to check */
+  reviewCount: number
   onUnreadChanged: () => void
   onSignOut: () => void
   onProfileSaved: (profile: UserProfile) => void
@@ -73,6 +77,8 @@ export function AccountDrawer({
   profile,
   lang,
   unreadCount,
+  isAdmin,
+  reviewCount,
   onUnreadChanged,
   onSignOut,
   onProfileSaved,
@@ -81,6 +87,7 @@ export function AccountDrawer({
   onToast,
 }: AccountDrawerProps) {
   const t = COPY[lang].account
+  const review = COPY[lang].review
   const [tab, setTab] = useState<DrawerTab>(
     initialTab ?? (unreadCount > 0 ? 'inbox' : 'listings'),
   )
@@ -226,7 +233,13 @@ export function AccountDrawer({
       setMyListings((prev) => prev.map((row) => (row.id === updated.id ? updated : row)))
       setEditingId(null)
       onListingsChanged()
-      onToast(detailsSaved ? t.updatedToast : COPY[lang].search.detailsNotSaved)
+      onToast(
+        !detailsSaved
+          ? COPY[lang].search.detailsNotSaved
+          : updated.reviewStatus === 'pending'
+            ? review.sentToast
+            : t.updatedToast,
+      )
     } catch (err) {
       setListingsError(err instanceof Error ? err.message : 'Update failed.')
     } finally {
@@ -343,6 +356,20 @@ export function AccountDrawer({
             <X className="h-4 w-4" />
           </button>
         </div>
+
+        {isAdmin && (
+          <Link
+            to="/admin"
+            onClick={onClose}
+            className="flex min-h-11 items-center gap-2 border-b border-rule-strong bg-ink px-6 text-sm font-bold text-white hover:bg-gorilla"
+          >
+            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+            {review.adminLink}
+            {reviewCount > 0 && (
+              <span className="bg-white px-1.5 text-xs text-ink">{reviewCount}</span>
+            )}
+          </Link>
+        )}
 
         {/* Tab switcher */}
         <div className="grid grid-cols-4 border-b border-rule-strong bg-gorilla-tint max-sm:[&>button]:gap-1 max-sm:[&>button]:text-[10px] max-sm:[&>button]:tracking-normal">
@@ -566,6 +593,7 @@ export function AccountDrawer({
                             value={editHousehold}
                             onChange={setEditHousehold}
                           />
+                          <p className="text-sm text-ink-muted">{review.editHint}</p>
                           <div className="flex items-center justify-end gap-2">
                             <button
                               type="button"
@@ -596,12 +624,16 @@ export function AccountDrawer({
                             </span>
                             <span
                               className={`border px-2 py-0.5 text-xs font-semibold ${
-                                item.isActive
+                                item.reviewStatus === 'approved' && item.isActive
                                   ? 'border-gorilla bg-gorilla text-white'
                                   : 'border-rule-strong bg-surface text-ink-muted'
                               }`}
                             >
-                              {item.isActive ? t.active : t.hidden}
+                              {item.reviewStatus !== 'approved'
+                                ? review.status[item.reviewStatus]
+                                : item.isActive
+                                  ? t.active
+                                  : t.hidden}
                             </span>
                           </div>
 
@@ -615,6 +647,17 @@ export function AccountDrawer({
                               {translateBillingSuffix(item.billingPeriod, lang)}
                             </strong>
                           </p>
+
+                          {item.reviewStatus !== 'approved' && (
+                            <p className="mt-2 text-sm text-ink">
+                              {item.reviewStatus === 'pending'
+                                ? review.pendingBody
+                                : review.rejectedBody}
+                              {item.reviewNote && (
+                                <strong className="mt-1 block">{item.reviewNote}</strong>
+                              )}
+                            </p>
+                          )}
 
                           <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-rule pt-3">
                             <Link

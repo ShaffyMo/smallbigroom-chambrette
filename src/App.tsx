@@ -24,6 +24,7 @@ import {
   saveNotificationSettings,
   unsaveListing,
 } from './lib/database.ts'
+import { countWaiting, fetchIsAdmin } from './lib/review.ts'
 import {
   COPY,
   loadSavedLanguage,
@@ -42,6 +43,7 @@ import {
   supabase,
   supabaseConfigError,
 } from './lib/supabase.ts'
+import { AdminPage } from './pages/AdminPage.tsx'
 import { HomePage } from './pages/HomePage.tsx'
 import { LegalPage } from './pages/LegalPage.tsx'
 import { PropertyDetailPage } from './pages/PropertyDetailPage.tsx'
@@ -91,6 +93,9 @@ export default function App() {
   )
   const [savedIds, setSavedIds] = useState<string[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
+  /** The member who is an admin, or null. Compared with who is signed in. */
+  const [adminId, setAdminId] = useState<string | null>(null)
+  const [reviewCount, setReviewCount] = useState(0)
 
   const [isPostModalOpen, setIsPostModalOpen] = useState(false)
   const [postKind, setPostKind] = useState<ListingKind>('available')
@@ -180,6 +185,20 @@ export default function App() {
 
   const userId = user?.id ?? null
 
+  const isAdmin = userId !== null && adminId === userId
+
+  useEffect(() => {
+    if (!supabase || !userId) return
+    void fetchIsAdmin().then((admin) => setAdminId(admin ? userId : null))
+  }, [userId])
+
+  const refreshReviewCount = useCallback(() => {
+    if (!isAdmin) return
+    countWaiting().then(setReviewCount, (err: unknown) =>
+      console.warn('[Supabase] Unable to count ads to check:', err),
+    )
+  }, [isAdmin])
+
   const refreshUnread = useCallback(() => {
     if (!supabase || !userId) return
     fetchUnreadCount(userId).then(setUnreadCount, (err: unknown) =>
@@ -191,8 +210,11 @@ export default function App() {
   useEffect(() => {
     if (!userId) return
     refreshUnread()
+    refreshReviewCount()
     const check = () => {
-      if (document.visibilityState === 'visible') refreshUnread()
+      if (document.visibilityState !== 'visible') return
+      refreshUnread()
+      refreshReviewCount()
     }
     const timer = window.setInterval(check, 60_000)
     document.addEventListener('visibilitychange', check)
@@ -200,7 +222,7 @@ export default function App() {
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', check)
     }
-  }, [userId, refreshUnread])
+  }, [userId, refreshUnread, refreshReviewCount])
 
   // Links in emails, such as /?account=inbox, open the account once signed in
   const requestedTab = new URLSearchParams(location.search).get('account')
@@ -414,7 +436,13 @@ export default function App() {
 
     const { listing: created, detailsSaved } = await insertListing(input, user.id)
     setRefreshTick((tick) => tick + 1)
-    setToast(detailsSaved ? t.toasts.published : t.search.detailsNotSaved)
+    setToast(
+      !detailsSaved
+        ? t.search.detailsNotSaved
+        : created.reviewStatus === 'pending'
+          ? t.review.sentToast
+          : t.toasts.published,
+    )
     navigate(`/property/${created.id}`)
   }
 
@@ -430,6 +458,8 @@ export default function App() {
         savedCount={effectiveSavedIds.length}
         savedOnly={filters.savedOnly}
         unreadCount={unreadCount}
+        isAdmin={isAdmin}
+        reviewCount={reviewCount}
         onToggleSavedOnly={() =>
           filters.savedOnly
             ? handleFilterChange({ savedOnly: false })
@@ -510,6 +540,23 @@ export default function App() {
             }
           />
 
+          <Route
+            path="/admin"
+            element={
+              <AdminPage
+                lang={lang}
+                isAdmin={isAdmin}
+                isSignedIn={user !== null}
+                onSignIn={() => openAuthModal(null)}
+                onToast={(msg) => setToast(msg)}
+                onReviewed={() => {
+                  refreshReviewCount()
+                  setRefreshTick((tick) => tick + 1)
+                }}
+              />
+            }
+          />
+
           <Route path="/terms" element={<LegalPage lang={lang} page="terms" />} />
           <Route path="/privacy" element={<LegalPage lang={lang} page="privacy" />} />
 
@@ -550,6 +597,8 @@ export default function App() {
           profile={effectiveProfile}
           lang={lang}
           unreadCount={unreadCount}
+          isAdmin={isAdmin}
+          reviewCount={reviewCount}
           onUnreadChanged={refreshUnread}
           onSignOut={() => void handleSignOut()}
           onProfileSaved={(next) => {

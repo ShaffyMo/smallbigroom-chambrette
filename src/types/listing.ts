@@ -48,6 +48,9 @@ export const EMPTY_HOUSEHOLD: HouseholdDetails = {
   buddyUp: null,
 }
 
+/** New and changed ads are 'pending' until an admin has checked them */
+export type ReviewStatus = 'pending' | 'approved' | 'rejected'
+
 export type SortOption = 'newest' | 'price-asc' | 'price-desc' | 'available'
 
 export interface UserProfile {
@@ -92,6 +95,13 @@ export interface Listing {
   /** ISO timestamp from created_at */
   createdAt: string
   household: HouseholdDetails
+  reviewStatus: ReviewStatus
+  /** Why an admin rejected the ad */
+  reviewNote?: string
+  /** When the version being checked was sent in */
+  submittedAt?: string
+  /** Storage paths of photos nobody but an admin can open yet */
+  pendingImages: string[]
   /** Short public ad number, shown as #1042 */
   refNo?: number
 
@@ -159,7 +169,8 @@ export interface NewListingInput {
   availableFrom: string
   contactPhone: string
   contactEmail: string | null
-  images: string[]
+  /** Storage paths from `uploadPhotosForReview` */
+  pendingImages: string[]
   amenities: string[]
   household: HouseholdDetails
   /* Used to keep owner's `profiles` row up to date */

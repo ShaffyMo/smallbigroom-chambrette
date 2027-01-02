@@ -1,10 +1,12 @@
 import { AlertCircle, Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import {
+  fetchAvatarReview,
   fetchNotificationSettings,
   saveNotificationSettings,
   saveProfile,
-  uploadListingImages,
+  submitAvatar,
+  uploadPhotosForReview,
 } from '../lib/database.ts'
 import { COPY, type Language } from '../lib/i18n.ts'
 import type { NotificationSettings, UserProfile } from '../types/listing.ts'
@@ -40,6 +42,7 @@ export function ProfileForm({
   const [bio, setBio] = useState(profile?.bio ?? '')
   const [photoUrl, setPhotoUrl] = useState(profile?.avatarUrl)
   const [photo, setPhoto] = useState<{ file: File; preview: string } | null>(null)
+  const [photoReview, setPhotoReview] = useState<'pending' | 'rejected' | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -56,6 +59,9 @@ export function ProfileForm({
         if (!cancelled) setSettingsFailed(true)
       },
     )
+    void fetchAvatarReview(userId).then((status) => {
+      if (!cancelled) setPhotoReview(status)
+    })
     return () => {
       cancelled = true
     }
@@ -81,17 +87,20 @@ export function ProfileForm({
     setSaving(true)
     setError(null)
     try {
-      const avatarUrl = photo
-        ? (await uploadListingImages([photo.file], userId))[0]
-        : (photoUrl ?? null)
+      const removed = !photo && !photoUrl && Boolean(profile?.avatarUrl)
       const saved = await saveProfile({
         id: userId,
         fullName: fullName.trim(),
         phone: phone.trim(),
         occupation: occupation.trim(),
         bio: bio.trim(),
-        avatarUrl,
+        ...(removed && { avatarUrl: null }),
       })
+      if (photo) {
+        const [path] = await uploadPhotosForReview([photo.file], userId)
+        await submitAvatar(path)
+        setPhotoReview('pending')
+      }
       setPhoto(null)
       setPhotoUrl(saved.avatarUrl)
       onSaved(saved)
@@ -160,6 +169,13 @@ export function ProfileForm({
               )}
             </div>
             <p className="text-xs text-ink-muted">{t.photoHint}</p>
+            {photoReview && !photo && (
+              <p className="text-sm font-semibold text-ink">
+                {photoReview === 'pending'
+                  ? COPY[lang].review.avatarPending
+                  : COPY[lang].review.avatarRejected}
+              </p>
+            )}
           </div>
         </div>
 

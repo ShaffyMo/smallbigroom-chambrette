@@ -9,7 +9,7 @@ interface LegalText {
 }
 
 /** Change this whenever the text below changes. */
-export const LEGAL_UPDATED = '2027-01-01'
+export const LEGAL_UPDATED = '2027-01-02'
 
 /**
  * Keep the privacy text true to what the site does. Update it when the site
@@ -88,6 +88,7 @@ export const LEGAL: Record<Language, Record<LegalPageKey, LegalText>> = {
           items: [
             'Everything in your ads, including the phone number and email address you put on them.',
             'Your name, photo, occupation and the text about you.',
+            'We look at new ads, changed ads and new photos first. They are public once we approve them.',
           ],
         },
         {
@@ -197,6 +198,7 @@ export const LEGAL: Record<Language, Record<LegalPageKey, LegalText>> = {
           items: [
             'Tout le contenu de vos annonces, y compris le numéro de téléphone et l’adresse e-mail que vous y mettez.',
             'Votre nom, votre photo, votre profession et le texte sur vous.',
+            'Nous regardons d’abord les nouvelles annonces, les annonces modifiées et les nouvelles photos. Elles sont publiques une fois validées.',
           ],
         },
         {

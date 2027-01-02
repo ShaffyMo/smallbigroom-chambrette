@@ -11,7 +11,7 @@ import {
   AMENITY_GROUPS,
   getAmenityLabel,
 } from '../lib/amenities.ts'
-import { uploadListingImages } from '../lib/database.ts'
+import { uploadPhotosForReview } from '../lib/database.ts'
 import { COPY, translatePropertyType, type Language } from '../lib/i18n.ts'
 import {
   EMPTY_HOUSEHOLD,
@@ -202,13 +202,13 @@ export function PostListingModal({
 
     setSubmitting(true)
     try {
-      let uploadedUrls: string[] = []
+      let pendingImages: string[] = []
       if (isRoom && pendingPhotos.length > 0) {
         if (!ownerId) {
           throw new Error(COPY[lang].auth.needPost)
         }
         setStatusLabel(`${t.uploading} ${pendingPhotos.length} ${t.photosCount}...`)
-        uploadedUrls = await uploadListingImages(
+        pendingImages = await uploadPhotosForReview(
           pendingPhotos.map((item) => item.file),
           ownerId,
         )
@@ -230,7 +230,7 @@ export function PostListingModal({
         availableFrom,
         contactPhone: contactPhone.trim(),
         contactEmail: contactEmail.trim() || null,
-        images: uploadedUrls,
+        pendingImages,
         amenities: isRoom ? selectedAmenities : [],
         household,
         // Only for members whose profile has no name yet
@@ -790,7 +790,9 @@ export function PostListingModal({
             </div>
           )}
 
-          <div className="mt-6 flex flex-col-reverse items-stretch justify-between gap-3 border-t border-rule pt-4 sm:flex-row sm:items-center">
+          <p className="mt-5 text-sm text-ink-muted">{COPY[lang].review.postHint}</p>
+
+          <div className="mt-3 flex flex-col-reverse items-stretch justify-between gap-3 border-t border-rule pt-4 sm:flex-row sm:items-center">
             <div className="flex w-full justify-end gap-2">
               <button
                 type="button"

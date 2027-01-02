@@ -308,6 +308,27 @@ export function PropertyDetailPage({
           {t.backToListings}
         </Link>
 
+        {listing.reviewStatus !== 'approved' && (
+          <div className="mb-6 border-2 border-ink bg-gorilla-tint p-4 text-sm text-ink">
+            <p className="font-display text-lg font-bold">
+              {COPY[lang].review.status[listing.reviewStatus]}
+            </p>
+            <p className="mt-1">
+              {listing.reviewStatus === 'pending'
+                ? COPY[lang].review.pendingBody
+                : COPY[lang].review.rejectedBody}
+            </p>
+            {listing.reviewNote && (
+              <p className="mt-1 font-semibold">{listing.reviewNote}</p>
+            )}
+            {listing.pendingImages.length > 0 && (
+              <p className="mt-1">
+                {COPY[lang].review.photosWaiting}: {listing.pendingImages.length}
+              </p>
+            )}
+          </div>
+        )}
+
         {/* Full-width Photo Gallery */}
         {hasPhotos && (
           <div className="mb-8">

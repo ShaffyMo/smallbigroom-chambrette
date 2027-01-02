@@ -1,11 +1,13 @@
 /**
- * Email alerts: unread messages, and new ads that match a saved search.
+ * Email alerts: unread messages, new ads that match a saved search, and, for
+ * admins, ads and profile photos that wait for approval.
  *
  * This is the source. `npm run build:alerts` bundles it, together with the
  * site's own search rules, into supabase/functions/send-alerts/index.ts.
  * Setup steps are in README.md.
  */
 import { createClient } from '@supabase/supabase-js'
+import { translatePropertyType } from '../../src/lib/i18n.ts'
 import {
   mapListingRow,
   type ListingRow,
@@ -55,6 +57,12 @@ const TEXT = {
     member: 'A member',
     ad: 'an ad',
     footer: 'You can turn these emails off in your profile:',
+    waitingAd: (type: string, place: string) => `Ad waiting: ${type}, ${place}`,
+    waitingPhoto: 'A profile photo is waiting',
+    waitingMany: (n: number) => `${n} ads and photos are waiting`,
+    waitingIntro: 'Nobody else can see this until you approve it:',
+    waitingCta: 'Approve or reject',
+    adminFooter: 'You get this email because you are an admin of the site.',
   },
   fr: {
     messageSubject: (n: number) =>
@@ -71,6 +79,12 @@ const TEXT = {
     member: 'Un membre',
     ad: 'une annonce',
     footer: 'Vous pouvez désactiver ces e-mails dans votre profil :',
+    waitingAd: (type: string, place: string) => `Annonce en attente : ${type}, ${place}`,
+    waitingPhoto: 'Une photo de profil est en attente',
+    waitingMany: (n: number) => `${n} annonces et photos sont en attente`,
+    waitingIntro: 'Personne d’autre ne peut voir ceci avant votre validation :',
+    waitingCta: 'Valider ou refuser',
+    adminFooter: 'Vous recevez cet e-mail car vous êtes administrateur du site.',
   },
 }
 
@@ -160,6 +174,8 @@ class Mailer {
     subject: string,
     blocks: string[],
     cta: { label: string; url: string },
+    /** Admin emails are not part of the alerts a member can unsubscribe from */
+    forAdmin = false,
   ): Promise<boolean> {
     const { data, error } = await this.db.auth.admin.getUserById(settings.user_id)
     const address = data?.user?.email
@@ -172,11 +188,14 @@ class Mailer {
     const t = TEXT[settings.language]
     const unsubscribe = `${requireEnv('SUPABASE_URL')}/functions/v1/send-alerts?unsubscribe=${settings.unsubscribe_token}`
     const profileUrl = this.link('/?account=profile')
+    const footer = forAdmin
+      ? t.adminFooter
+      : `${t.footer} <a href="${escapeHtml(profileUrl)}">${escapeHtml(profileUrl)}</a>`
     const html = `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#0a0a0a;max-width:560px">
 <p>${t.hello},</p>
 ${blocks.join('\n')}
 <p style="margin:24px 0"><a href="${escapeHtml(cta.url)}" style="background:#5b21b6;color:#ffffff;padding:12px 20px;text-decoration:none;font-weight:bold">${cta.label}</a></p>
-<p style="font-size:13px;color:#525252">${t.footer} <a href="${escapeHtml(profileUrl)}">${escapeHtml(profileUrl)}</a></p>
+<p style="font-size:13px;color:#525252">${footer}</p>
 </div>`
 
     const response = await fetch(
@@ -192,10 +211,12 @@ ${blocks.join('\n')}
           to: [address],
           subject,
           html,
-          headers: {
-            'List-Unsubscribe': `<${unsubscribe}>`,
-            'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-          },
+          ...(!forAdmin && {
+            headers: {
+              'List-Unsubscribe': `<${unsubscribe}>`,
+              'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+            },
+          }),
         }),
       },
     )
@@ -207,6 +228,75 @@ ${blocks.join('\n')}
     }
     this.sent += 1
     return true
+  }
+}
+
+/** One email per run to each admin about what was sent in since the last one. */
+async function sendAdminAlerts(db: Database, mailer: Mailer): Promise<void> {
+  const admins = unwrap(
+    await db.from('sbr_admins').select('user_id, last_alerted_at'),
+  ) as Array<{ user_id: string; last_alerted_at: string }>
+  await mailer.loadSettings(admins.map((admin) => admin.user_id))
+
+  for (const admin of admins) {
+    const settings = mailer.getSettings(admin.user_id)
+    if (!settings || mailer.isFull) continue
+    const ads = unwrap(
+      await db
+        .from('listings')
+        .select('*')
+        .eq('review_status', 'pending')
+        .gt('submitted_at', admin.last_alerted_at)
+        .order('submitted_at', { ascending: true }),
+    ) as ListingRow[]
+    const photos = unwrap(
+      await db
+        .from('sbr_avatar_reviews')
+        .select('submitted_at')
+        .eq('status', 'pending')
+        .gt('submitted_at', admin.last_alerted_at),
+    ) as Array<{ submitted_at: string }>
+    const total = ads.length + photos.length
+    if (total === 0) continue
+
+    const t = TEXT[settings.language]
+    const listings = ads.map((row) => mapListingRow(row, new Map()))
+    const describe = (ad: Listing) =>
+      t.waitingAd(
+        translatePropertyType(ad.propertyType, settings.language),
+        `${ad.neighborhood}, ${ad.city}`,
+      )
+    const subject =
+      total > 1
+        ? t.waitingMany(total)
+        : listings.length === 1
+          ? describe(listings[0])
+          : t.waitingPhoto
+    const items = [
+      ...listings.map((ad) => {
+        const price = `${ad.priceRwf.toLocaleString('en-US')} RWF`
+        return `<li>${escapeHtml(describe(ad))} · ${price}<br>${escapeHtml(ad.title)}</li>`
+      }),
+      ...photos.map(() => `<li>${t.waitingPhoto}</li>`),
+    ]
+    const delivered = await mailer.send(
+      settings,
+      // Members type the area, and a line break would make the subject invalid
+      subject.replace(/\s+/g, ' ').slice(0, 150),
+      [`<p>${t.waitingIntro}</p>`, `<ul>${items.join('')}</ul>`],
+      { label: t.waitingCta, url: mailer.link('/admin') },
+      true,
+    )
+    if (!delivered) continue
+
+    const sentIn = [...ads, ...photos].map((row) => Date.parse(row.submitted_at ?? ''))
+    unwrap(
+      await db
+        .from('sbr_admins')
+        // Rounded up, because the database keeps more decimals than a Date
+        .update({ last_alerted_at: new Date(Math.max(...sentIn) + 1).toISOString() })
+        .eq('user_id', admin.user_id),
+    )
   }
 }
 
@@ -301,6 +391,8 @@ async function sendSearchAlerts(db: Database, mailer: Mailer): Promise<void> {
       .from('listings')
       .select('*')
       .eq('is_active', true)
+      // This function bypasses the database's read rules, so it has to ask
+      .eq('review_status', 'approved')
       .gt('created_at', searches[0].last_emailed_at)
       .order('created_at', { ascending: false })
       .limit(1000),
@@ -392,6 +484,12 @@ Deno.serve(async (req) => {
     if (allowed !== true) return new Response('Unauthorized', { status: 401 })
 
     const mailer = new Mailer(db)
+    try {
+      await sendAdminAlerts(db, mailer)
+    } catch (err) {
+      // Members still get theirs, also before 20270102_admin_email.sql is run
+      console.error('Admin alerts failed', err)
+    }
     await sendMessageAlerts(db, mailer)
     if (!mailer.isFull) await sendSearchAlerts(db, mailer)
     return Response.json({ sent: mailer.sent, failed: mailer.failed })

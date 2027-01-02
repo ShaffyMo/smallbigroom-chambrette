@@ -1,4 +1,5 @@
-import { Bookmark, LogIn, Plus, User } from 'lucide-react'
+import { Bookmark, LogIn, Plus, ShieldCheck, User } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { COPY, type Language } from '../lib/i18n.ts'
 import type { UserProfile } from '../types/listing.ts'
 
@@ -10,6 +11,9 @@ interface NavbarProps {
   savedCount: number
   savedOnly: boolean
   unreadCount: number
+  isAdmin: boolean
+  /** Ads and photos an admin still has to check */
+  reviewCount: number
   onToggleSavedOnly: () => void
   onOpenAccountDrawer: () => void
   onOpenPostModal: () => void
@@ -25,6 +29,8 @@ export function Navbar({
   savedCount,
   savedOnly,
   unreadCount,
+  isAdmin,
+  reviewCount,
   onToggleSavedOnly,
   onOpenAccountDrawer,
   onOpenPostModal,
@@ -105,6 +111,19 @@ export function Navbar({
             <span>{t.saved}</span>
             {savedCount > 0 && <span>{savedCount}</span>}
           </button>
+
+          {isAdmin && (
+            <Link
+              to="/admin"
+              className="hidden h-9 items-center gap-1.5 border border-ink bg-canvas px-2.5 text-sm font-semibold text-ink transition-colors hover:bg-gorilla-tint md:inline-flex"
+            >
+              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              {COPY[lang].review.adminLink}
+              {reviewCount > 0 && (
+                <span className="bg-gorilla px-1.5 text-xs text-white">{reviewCount}</span>
+              )}
+            </Link>
+          )}
 
           {isSignedIn ? (
             <div className="flex items-center gap-1.5">

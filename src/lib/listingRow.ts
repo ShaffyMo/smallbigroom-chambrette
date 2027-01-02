@@ -6,6 +6,7 @@ import type {
   ListingKind,
   OccupationGroup,
   PropertyType,
+  ReviewStatus,
   RoomType,
   StayDuration,
 } from '../types/listing.ts'
@@ -55,6 +56,12 @@ export interface ListingRow {
   smokers?: boolean | null
   pets?: boolean | null
   buddy_up?: boolean | null
+
+  /* Added by supabase/migrations/20270102_ad_approval.sql */
+  review_status?: ReviewStatus | null
+  review_note?: string | null
+  submitted_at?: string | null
+  pending_images?: string[] | null
 }
 
 /** Categories used before the rename. Older ads still carry these names. */
@@ -152,6 +159,11 @@ export function mapListingRow(
     amenities: Array.isArray(row.amenities) ? row.amenities.filter(Boolean) : [],
     createdAt: row.created_at ?? new Date().toISOString(),
     household: mapHousehold(row),
+    // Without the column there is no approval step, so every ad is public
+    reviewStatus: row.review_status ?? 'approved',
+    reviewNote: row.review_note ?? undefined,
+    submittedAt: row.submitted_at ?? undefined,
+    pendingImages: row.pending_images ?? [],
     refNo: row.ref_no ?? undefined,
 
     contactName:

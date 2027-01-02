@@ -69,6 +69,8 @@ export const MOCK_LISTINGS: Listing[] = [
     billsIncluded: false,
     availableFrom: '2026-12-18',
     isActive: true,
+    reviewStatus: 'approved',
+    pendingImages: [],
     createdAt: '2026-12-21T09:00:00Z',
     description:
       'Clean, tiled 1-bedroom apartment in a gated compound near Kimironko Market and the bus park.',
@@ -99,6 +101,8 @@ export const MOCK_LISTINGS: Listing[] = [
     billsIncluded: true,
     availableFrom: '2027-01-01',
     isActive: true,
+    reviewStatus: 'approved',
+    pendingImages: [],
     createdAt: '2026-12-21T08:00:00Z',
     description:
       'Working hybrid at a Kigali fintech team. Tidy, non-smoker, prefers quiet evenings and reliable internet.',
