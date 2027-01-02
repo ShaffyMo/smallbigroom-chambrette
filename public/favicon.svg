@@ -1,5 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect x="2" y="2" width="28" height="28" fill="#ffffff" stroke="#0a0a0a" stroke-width="3" />
-  <rect x="2" y="2" width="10" height="28" fill="#0a0a0a" />
-  <rect x="16" y="22" width="10" height="3" fill="#0a0a0a" />
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" fill="#5b21b6"/><g transform="translate(-24.2 14) scale(1.05)"><defs><mask id="ma" maskUnits="userSpaceOnUse" x="-5" y="0" width="178" height="100"><rect x="-5" width="178" height="100" fill="#fff"/><path d="M22 92C46 74 64 46 72 12L79 15.500L87 14L96 10.500C104 46 122 74 146 92Z" fill="#000" stroke="#000" stroke-width="7"/></mask><mask id="mb" maskUnits="userSpaceOnUse" x="-5" y="0" width="178" height="100"><rect x="-5" width="178" height="100" fill="#fff"/><path d="M84 42L108 62.500V68H102.500V94H65.500V68H60V62.500Z" fill="#000"/></mask></defs><g mask="url(#ma)" fill="#ddd6fe"><path d="M0 92C14 78 24 60 30 40L35 41.500L39 40L45 38.500C50 56 60 74 76 92Z"/><path d="M168 92C154 78 144 60 138 40L133 41.500L129 40L123 38.500C118 56 108 74 92 92Z"/></g><path d="M22 92C46 74 64 46 72 12L79 15.500L87 14L96 10.500C104 46 122 74 146 92Z" fill="#fff" mask="url(#mb)"/><path d="M78 92V75H90V92Z" fill="#fff"/></g></svg>

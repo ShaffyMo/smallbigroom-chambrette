@@ -67,15 +67,7 @@ export function Footer({
               onClick={onResetHome}
               className="group flex items-center gap-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-gorilla-deep"
             >
-              <span
-                className="flex h-9 w-9 shrink-0 items-stretch border-2 border-white bg-gorilla-deep"
-                aria-hidden="true"
-              >
-                <span className="w-1/3 border-r-2 border-white bg-white transition-colors group-hover:bg-gorilla-lavender" />
-                <span className="flex w-2/3 flex-col justify-end p-0.5">
-                  <span className="h-1 w-full bg-gorilla-lavender" />
-                </span>
-              </span>
+              <img src="/logo-mark-white.svg" alt="" className="h-9 w-auto shrink-0" />
               <span className="flex flex-col leading-none">
                 <span className="font-display text-lg font-bold tracking-tight text-white">
                   smallbigroom

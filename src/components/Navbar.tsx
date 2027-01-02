@@ -45,15 +45,7 @@ export function Navbar({
           className="group flex shrink-0 items-center gap-2.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 sm:gap-3"
           aria-label="smallbigroom-chambrette home"
         >
-          <span
-            className="flex h-8 w-8 shrink-0 items-stretch border-2 border-ink bg-canvas"
-            aria-hidden="true"
-          >
-            <span className="w-1/3 border-r-2 border-ink bg-ink transition-colors group-hover:bg-gorilla" />
-            <span className="flex w-2/3 flex-col justify-end p-0.5">
-              <span className="h-1 w-full bg-ink" />
-            </span>
-          </span>
+          <img src="/logo-mark.svg" alt="" className="h-7 w-auto shrink-0 sm:h-9" />
           <span className="flex flex-col leading-none">
             <span className="font-display text-sm font-bold tracking-tight text-ink sm:text-lg">
               smallbigroom
